@@ -235,3 +235,14 @@ Mira el script más parecido antes de empezar uno nuevo:
   `largo` como variable: tapa la función `largo()` de los ayudantes.
 - `pino/optimizar_glb.py` también une vértices repetidos con índices (el exportador deja cada
   triángulo con sus 3 vértices): eucalipto 135.504 → 92.552 vértices, 7,0 → 5,5 MB.
+
+## Piña verde de pino piñonero (pina/pina_verde.py)
+- Escamas en relieve (rombo con pirámide redondeada) colocadas en la espiral del ángulo áureo; las
+  esquinas de cada rombo son la media de la escama y sus vecinos en la espiral (5/8/13/21 escamas
+  más allá, se eligen los dos más cercanos). Cerca de los polos la espiral se deforma: allí se
+  ponen tapas con la roseta de la vista de arriba de la foto.
+- Texturas recortando escamas sueltas de la propia foto: el rombo de la escama ocupa la celda con
+  sus esquinas en el centro de cada lado; UV de la rejilla (p, q) -> (0.5 + 0.5(p - q), 0.5(p + q)).
+- **El operador `**` del motor dio NaN** (`(a - b) ** 2 + c ** 2` dentro de `math.sqrt`): todas las
+  escamas salieron en (0,0,0) sin ningún error. Usa `x * x` o `math.pow`. Para encontrar fallos así:
+  ejecutar el script en CPython con `sys.modules['bpy'] = MagicMock()` y comparar con el GLB exportado.
