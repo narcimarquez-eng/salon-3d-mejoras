@@ -3,7 +3,7 @@ import math
 
 # COORD_MODE: Z_UP
 # ==============================================================================
-# MONASTERIO DE SANTA CLARA (Moguer, Huelva) - version 5
+# MONASTERIO DE SANTA CLARA (Moguer, Huelva) - version 6
 # ==============================================================================
 # Conjunto gotico-mudejar fundado en 1337. Monumento Nacional desde 1931.
 # Partes modeladas:
@@ -560,9 +560,9 @@ def muro_almenado(pref, x0, x1, y0, y1, alto, n, mat, sin0=1.0, sin1=0.0):
 
 # Frente del compas sobre la plaza: almenado de punta a punta, con el hueco
 # de la portada de la iglesia. La iglesia asoma por detras.
-PC = -11.0      # eje de la puerta del compas, que da al compas abierto
-muro_almenado("SC_Muralla_Sur_O", -76.0, PC - 2.0, TY - 0.3, TY + 0.3, H_MUR, 42, m_cal)
-muro_almenado("SC_Muralla_Sur_E", PC + 2.0, 33.0, TY - 0.3, TY + 0.3, H_MUR, 29, m_cal, 17.4, 24.6)
+PC = -50.0      # puerta de la muralla, pasado el limite del claustro
+muro_almenado("SC_Muralla_Sur_O", -76.0, PC - 2.0, TY - 0.3, TY + 0.3, H_MUR, 16, m_cal)
+muro_almenado("SC_Muralla_Sur_E", PC + 2.0, 33.0, TY - 0.3, TY + 0.3, H_MUR, 55, m_cal, 17.4, 24.6)
 muro_almenado("SC_Muralla_Oeste", -76.6, -76.0, TY - 0.3, 74.0, H_MUR, 50, m_cal)
 
 # --- Segunda puerta del compas: entra al primer patio, que enlaza con el segundo ---
@@ -817,10 +817,10 @@ def patio_chico(pref, cx, cy, hx, hy, fondo, nx, ny, herradura,
 
 
 # --- Primer patio (del compas): arcos de medio punto, empedrado y maceton ---
-P2X = -34.0
-P2Y = 7.5
+P2X = -50.0
+P2Y = 8.0
 patio_chico("SC_Pat2", P2X, P2Y, 3.6, 2.4, 2.9, 3, 2, 0, m_ladrillo_claro, m_cal, m_albero,
-            paso_este=0.0, paso_oeste=0.0)
+            paso_sur=0.0, paso_este=0.0)
 caja("SC_Pat2_Peana", (P2X, P2Y, 0.26), (1.35, 1.35, 0.34), m_piedra, rot=(0, 0, 0.52))
 cono("SC_Pat2_Maceton", (P2X, P2Y, 0.78), 0.5, 0.33, 0.7, m_rojizo, vertices=14)
 esfera("SC_Pat2_Flores", (P2X, P2Y, 1.2), 0.44, m_verde, escala=(1.0, 1.0, 0.55), segmentos=8, anillos=5)
@@ -838,10 +838,10 @@ for sx in [-1, 1]:
                  (0.78, 0.1, 0.05), m_verde, rot=(0.0, -0.62, ang))
 
 # --- Segundo patio (claustrillo mudejar): arcos de herradura y rosaleda ---
-QX = -54.0
-QY = 7.5
+QX = -32.0
+QY = 8.0
 patio_chico("SC_Qll", QX, QY, 5.0, 3.6, 3.2, 4, 3, 1, m_ladrillo_claro, m_ladrillo_claro, m_rojizo,
-            paso_este=0.0)
+            paso_oeste=0.0)
 for sx in [-1, 1]:
     for sy in [-1, 1]:
         caja("SC_Qll_Cuadro_" + str(sx) + "_" + str(sy),
@@ -884,8 +884,8 @@ def zaguan(pref, eje, fijo, a0, a1, ancho, alto):
         faldon_y(pref + "_Tejado", cen, largo + 1.2, fijo - ancho / 2.0 - 0.6,
                  fijo + ancho / 2.0 + 0.6, alto + 0.44, alto + 1.1, m_teja)
 
-zaguan("SC_Zaguan_1", 1, P2Y, P2X + 7.2, -23.6, 2.4, 4.0)
-zaguan("SC_Zaguan_2", 1, P2Y, QX + 8.9, P2X - 7.2, 2.4, 4.0)
+zaguan("SC_Zaguan_1", 0, PC, TY + 0.3, P2Y - 5.9, 2.4, 4.0)
+zaguan("SC_Zaguan_2", 1, P2Y, P2X + 7.1, QX - 8.8, 2.4, 4.0)
 
 # --- Enfermeria renacentista, asomada al jardin de poniente ---
 EFX0, EFX1 = -43.0, -31.0
@@ -900,34 +900,34 @@ for k in range(4):
 
 
 # ==========================================
-# 9a. COMPAS ABIERTO ENTRE EL CLAUSTRO Y LA MURALLA
+# 9a. CUERPO CUBIERTO DELANTE DE LA ESPADANA
 # ==========================================
-HX0, HX1 = -24.0, 0.0
-HY0, HY1 = TY, 15.0
-caja("SC_Compas_Suelo", ((HX0 + HX1) / 2.0, (HY0 + HY1) / 2.0, 0.05), (HX1 - HX0, HY1 - HY0, 0.16), m_albero)
-caja("SC_Compas_Anden", (PC, (HY0 + HY1) / 2.0, 0.12), (3.2, HY1 - HY0, 0.14), m_losa)
-caja("SC_Compas_Anden_X", ((HX0 + HX1) / 2.0, 12.0, 0.12), (HX1 - HX0 - 2.0, 2.6, 0.14), m_losa)
+# No es un patio: es una crujia cubierta a los pies de la iglesia, que repite
+# en bajo su seccion de tres naves (asi se ve en las vistas de Google Earth).
+CBX0, CBX1 = -22.0, 0.0
+CBL = CBX1 - CBX0
+caja("SC_Cubierta_Central", ((CBX0 + CBX1) / 2.0, (NY0 + NY1) / 2.0, 5.3), (CBL, NY1 - NY0, 10.6), m_cal)
+caja("SC_Cubierta_Sur", ((CBX0 + CBX1) / 2.0, (IY0 + NY0) / 2.0, 4.1), (CBL, NY0 - IY0, 8.2), m_cal)
+caja("SC_Cubierta_Norte", ((CBX0 + CBX1) / 2.0, (NY1 + IY1) / 2.0, 4.1), (CBL, IY1 - NY1, 8.2), m_cal)
+tejado_x("SC_Cubierta_Tejado", CBX0, CBX1, NY0, NY1, 10.6, 2.2, m_teja, volado=0.7)
+faldon_y("SC_Cubierta_Fald_S", (CBX0 + CBX1) / 2.0, CBL + 1.1, IY0 - 0.6, NY0 + 0.2, 8.2, 10.2, m_teja)
+faldon_y("SC_Cubierta_Fald_N", (CBX0 + CBX1) / 2.0, CBL + 1.1, IY1 + 0.6, NY1 - 0.2, 8.2, 10.2, m_teja)
+caja("SC_Cubierta_Cornisa_S", ((CBX0 + CBX1) / 2.0, IY0 - 0.1, 8.35), (CBL + 0.5, 0.5, 0.3), m_cal)
+caja("SC_Cubierta_Cornisa_N", ((CBX0 + CBX1) / 2.0, IY1 + 0.1, 8.35), (CBL + 0.5, 0.5, 0.3), m_cal)
+# Arcos ciegos sobre la plaza, como los de la foto
 for k in range(4):
-    naranjo("SC_Compas_Naranjo_O" + str(k), HX0 + 2.6, 2.0 + k * 3.2, 0.95)
-for k in range(3):
-    naranjo("SC_Compas_Naranjo_E" + str(k), -4.0, 2.6 + k * 3.6, 0.95)
-# Crucero de piedra en el centro del compas
-caja("SC_Compas_Grada", (-15.0, 7.0, 0.22), (2.2, 2.2, 0.3), m_piedra)
-caja("SC_Compas_Grada2", (-15.0, 7.0, 0.48), (1.5, 1.5, 0.26), m_piedra)
-cilindro("SC_Compas_Fuste", (-15.0, 7.0, 2.0), 0.16, 2.8, m_piedra, vertices=10)
-caja("SC_Compas_Cruz_1", (-15.0, 7.0, 3.75), (0.16, 0.16, 1.1), m_piedra)
-caja("SC_Compas_Cruz_2", (-15.0, 7.0, 4.0), (0.16, 0.8, 0.16), m_piedra)
-
-# Segunda puerta de la iglesia: a los pies, abierta al compas
-PIX = 0.16
-vano_arco("SC_Puerta_Igl_O", PIX, 8.8, math.pi / 2.0, 0.0, 0.0, 3.2, 2.2, 0.4, 3.2, m_madera, tipo=0, pasos=11)
-rosca_local("SC_Puerta_Igl_Rosca", -0.12, 8.8, math.pi / 2.0, 0.0, 0.0, 3.2, 2.2, 0.3, 0.45, m_ladrillo_claro, n=13)
+    xa = CBX0 + 2.8 + k * 5.0
+    vano_arco("SC_Cubierta_Arco_" + str(k), xa, IY0 - 0.12, 0.0, 0.0, 0.0, 4.6, 2.4, 0.4, 2.4, m_hueco, tipo=0, pasos=9)
+    rosca("SC_Cubierta_Rosca_" + str(k), xa, IY0 - 0.3, 4.6, 2.4, 0.3, 0.4, m_ladrillo_claro, n=11)
+# Puerta a la iglesia por el frente de poniente de esta crujia
+vano_arco("SC_Puerta_Igl_O", CBX0 + 0.16, 8.8, math.pi / 2.0, 0.0, 0.0, 3.3, 2.3, 0.42, 3.3, m_madera, tipo=0, pasos=11)
+rosca_local("SC_Puerta_Igl_Rosca", CBX0 - 0.12, 8.8, math.pi / 2.0, 0.0, 0.0, 3.3, 2.3, 0.3, 0.45, m_ladrillo_claro, n=13)
 for sg in [-1, 1]:
-    cajal("SC_Puerta_Igl_Jamba_" + str(sg), -0.2, 8.8, math.pi / 2.0, sg * 1.75, 0.0, 2.8, (0.9, 0.24, 5.6), m_cal)
-cajal("SC_Puerta_Igl_Dintel", -0.2, 8.8, math.pi / 2.0, 0.0, 0.0, 5.75, (4.4, 0.3, 0.4), m_cal)
+    cajal("SC_Puerta_Igl_Jamba_" + str(sg), CBX0 - 0.2, 8.8, math.pi / 2.0, sg * 1.8, 0.0, 3.0, (0.9, 0.24, 6.0), m_cal)
+cajal("SC_Puerta_Igl_Dintel", CBX0 - 0.2, 8.8, math.pi / 2.0, 0.0, 0.0, 6.15, (4.5, 0.3, 0.4), m_cal)
 for k in range(6):
-    cajal("SC_Puerta_Igl_Tabla_" + str(k), -0.3, 8.8, math.pi / 2.0, -0.9 + k * 0.36, 0.0, 1.6, (0.28, 0.06, 3.1), m_madera)
-caja("SC_Puerta_Igl_Grada", (-0.9, 8.8, 0.12), (1.6, 3.2, 0.24), m_piedra)
+    cajal("SC_Puerta_Igl_Tabla_" + str(k), CBX0 - 0.3, 8.8, math.pi / 2.0, -0.95 + k * 0.38, 0.0, 1.65, (0.3, 0.06, 3.3), m_madera)
+caja("SC_Puerta_Igl_Grada", (CBX0 - 0.9, 8.8, 0.12), (1.6, 3.4, 0.24), m_piedra)
 
 # ==========================================
 # 9b. JARDINES DE DENTRO DE LA CERCA
@@ -961,7 +961,10 @@ for k in range(5):
     pino("SC_Jard_N_Pino_" + str(k), -32.0 + k * 15.0, 66.8, 7.4)
 
 # Jardin grande de poniente: toda la zona oeste-noroeste del recinto
-jardin("SC_Jard_O", -74.0, -46.0, 20.0, 70.0, 7, 13)
+jardin("SC_Jard_O", -74.0, -46.0, 19.0, 70.0, 7, 13)
+jardin("SC_Jard_SO", -74.0, -59.0, -1.0, 17.0, 3, 4, cruz=0)
+for k in range(2):
+    pino("SC_Jard_SO_Pino_" + str(k), -70.0 + k * 5.0, 5.0 + k * 7.0, 7.0)
 for k in range(4):
     pino("SC_Jard_O_Pino_" + str(k), -68.0 + k * 2.5, 29.0 + k * 10.0, 8.4)
 for k in range(3):
