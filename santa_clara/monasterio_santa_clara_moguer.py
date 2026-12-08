@@ -3,7 +3,7 @@ import math
 
 # COORD_MODE: Z_UP
 # ==============================================================================
-# MONASTERIO DE SANTA CLARA (Moguer, Huelva) - version 8
+# MONASTERIO DE SANTA CLARA (Moguer, Huelva) - version 9
 # ==============================================================================
 # Conjunto gotico-mudejar fundado en 1337. Monumento Nacional desde 1931.
 # Partes modeladas:
@@ -12,7 +12,11 @@ import math
 #   - Claustro de las Madres: 4 galerias bajas de arcos apuntados con alfiz y
 #     dos logias altas de once arcos de medio punto sobre columnas (lados N y E).
 #   - Pabellon de dormitorios al norte, claustrillo mudejar y enfermeria al oeste.
-#   - Plaza de las Monjas al sur, con el empedrado de circulos y los naranjos.
+#   - Plaza de las Monjas al sur: banda empedrada de 12,4 m con medallones de
+#     8 m cada 12 m alternando con anillos de 5 m, dos hileras de naranjos y
+#     el monumento a Colon. Medido sobre la captura cenital de la plaza
+#     (barra de escala de 30 m).
+#   - Portada de la iglesia en la muralla, con su arco, su fronton y su cruz.
 #   - Muralla encalada con almenas cuadradas cerrando el compas por la plaza
 #     (de punta a punta, con el hueco de la portada) y por las calles laterales.
 #   - Dos patios chicos de una sola planta, enlazados entre si y con la plaza
@@ -344,24 +348,46 @@ m_rojizo = material("SC_Empedrado_Rojo", (0.26, 0.095, 0.055, 1.0), 0.9)
 caja("SC_Suelo_General", (-24.0, 24.0, -0.35), (160.0, 112.0, 0.5), m_albero)
 caja("SC_Plaza_Losa", (-20.0, -14.0, -0.04), (168.0, 24.0, 0.18), m_losa)
 
-# Empedrado de circulos concentricos (el de la foto de la plaza), de punta a punta
-for k in range(15):
-    cx = -16.0 + k * 5.0
-    cilindro("SC_Circ_Ext_" + str(k), (cx, -13.5, 0.07), 2.40, 0.08, m_rojizo, vertices=24)
-    cilindro("SC_Circ_Med_" + str(k), (cx, -13.5, 0.10), 1.70, 0.08, m_losa, vertices=24)
-    cilindro("SC_Circ_Int_" + str(k), (cx, -13.5, 0.13), 1.10, 0.08, m_rojizo, vertices=22)
-    cilindro("SC_Circ_Ojo_" + str(k), (cx, -13.5, 0.16), 0.50, 0.08, m_losa, vertices=16)
+# Empedrado de la plaza: medallones grandes alternando con anillos pequenos
+caja("SC_Plaza_Banda", (-18.0, -13.5, 0.03), (152.0, 12.4, 0.14), m_losa)
+for sg in [-1, 1]:
+    caja("SC_Plaza_Filete_" + str(sg), (-18.0, -13.5 + sg * 6.0, 0.06), (152.0, 0.35, 0.1), m_rojizo)
+for k in range(13):
+    cx = -90.0 + k * 12.0
+    cilindro("SC_Med_A_" + str(k), (cx, -13.5, 0.08), 4.00, 0.07, m_rojizo, vertices=26)
+    cilindro("SC_Med_B_" + str(k), (cx, -13.5, 0.10), 3.70, 0.07, m_losa, vertices=26)
+    cilindro("SC_Med_C_" + str(k), (cx, -13.5, 0.12), 2.90, 0.07, m_rojizo, vertices=24)
+    cilindro("SC_Med_D_" + str(k), (cx, -13.5, 0.14), 2.60, 0.07, m_losa, vertices=24)
+    cilindro("SC_Med_E_" + str(k), (cx, -13.5, 0.16), 1.50, 0.07, m_rojizo, vertices=20)
+for k in range(13):
+    cx = -84.0 + k * 12.0
+    cilindro("SC_Ani_A_" + str(k), (cx, -13.5, 0.08), 2.60, 0.07, m_rojizo, vertices=22)
+    cilindro("SC_Ani_B_" + str(k), (cx, -13.5, 0.10), 2.30, 0.07, m_losa, vertices=22)
+    cilindro("SC_Ani_C_" + str(k), (cx, -13.5, 0.12), 1.55, 0.07, m_rojizo, vertices=18)
+    cilindro("SC_Ani_D_" + str(k), (cx, -13.5, 0.14), 1.25, 0.07, m_losa, vertices=18)
 
-# Naranjos en hilera delante de la iglesia y en el borde de la plaza
+# Monumento a Cristobal Colon, en el eje del empedrado
+MCX = -27.0
+cilindro("SC_Colon_Grada1", (MCX, -13.5, 0.12), 4.2, 0.2, m_losa, vertices=24)
+cilindro("SC_Colon_Grada2", (MCX, -13.5, 0.28), 3.2, 0.22, m_piedra, vertices=22)
+cilindro("SC_Colon_Grada3", (MCX, -13.5, 0.48), 2.3, 0.22, m_piedra, vertices=20)
+caja("SC_Colon_Plinto", (MCX, -13.5, 1.15), (2.0, 2.0, 1.4), m_piedra, rot=(0, 0, 0.785))
+caja("SC_Colon_Dado", (MCX, -13.5, 2.6), (1.35, 1.35, 1.5), m_piedra)
+caja("SC_Colon_Cornisa", (MCX, -13.5, 3.45), (1.7, 1.7, 0.25), m_piedra)
+caja("SC_Colon_Figura", (MCX, -13.5, 4.6), (0.75, 0.6, 2.0), m_piedra)
+esfera("SC_Colon_Cabeza", (MCX, -13.5, 5.78), 0.26, m_piedra)
+
+# Naranjos en dos hileras, a los lados del empedrado
 def naranjo(nombre, x, y, escala=1.0):
     cilindro(nombre + "_Tronco", (x, y, 0.95 * escala), 0.16 * escala, 1.9 * escala, m_tronco, vertices=8)
     esfera(nombre + "_Copa", (x, y, 2.55 * escala), 1.45 * escala, m_verde, escala=(1.0, 1.0, 0.82))
     cilindro(nombre + "_Alcorque", (x, y, 0.1), 0.75 * escala, 0.2, m_rojizo, vertices=10)
 
-for k in range(13):
-    naranjo("SC_Naranjo_N" + str(k), -16.0 + k * 5.4, -4.4, 1.0)
-for k in range(9):
-    naranjo("SC_Naranjo_S" + str(k), -14.0 + k * 7.8, -23.0, 0.92)
+
+for k in range(23):
+    naranjo("SC_Naranjo_N" + str(k), -90.0 + k * 6.3, -7.1, 1.0)
+for k in range(21):
+    naranjo("SC_Naranjo_S" + str(k), -86.0 + k * 6.3, -19.9, 0.95)
 
 # ==========================================
 # 3. IGLESIA: CUERPOS PRINCIPALES
@@ -578,6 +604,31 @@ vano_arco("SC_Puerta_Hoja", PC, TY - 0.3, 0.0, 0.0, 0.0, 3.1, 2.3, 0.14, 3.1, m_
 for k in range(6):
     caja("SC_Puerta_Tabla_" + str(k), (PC - 0.95 + k * 0.38, TY - 0.38, 1.6), (0.3, 0.05, 3.1), m_madera)
 caja("SC_Puerta_Umbral", (PC, TY, 0.09), (3.0, 1.6, 0.22), m_piedra)
+
+# --- Portada de la iglesia en la muralla de la plaza ---
+PX = 21.0
+for sg in [-1, 1]:
+    caja("SC_Portada_Jamba_" + str(sg), (PX + sg * 2.0, TY - 0.12, 3.5), (1.4, 0.95, 7.0), m_cal)
+    caja("SC_Portada_Resalto_" + str(sg), (PX + sg * 1.55, TY - 0.44, 2.4), (0.5, 0.32, 4.8), m_cal)
+hueco_arco("SC_Portada_Arco", PX, TY - 0.12, 0.0, 0.0, 0.0, 3.5, 2.6, 0.95, 7.0, m_cal, tipo=0, pasos=15)
+caja("SC_Portada_Friso", (PX, TY - 0.2, 7.2), (6.0, 1.1, 0.42), m_cal)
+caja("SC_Portada_Cornisa", (PX, TY - 0.3, 7.58), (6.6, 1.3, 0.3), m_cal)
+# Hornacina con fronton y cruz encima
+caja("SC_Portada_Atico", (PX, TY - 0.12, 8.5), (2.8, 0.75, 1.5), m_cal)
+for sg in [-1, 1]:
+    caja("SC_Portada_Fronton_" + str(sg), (PX + sg * 0.75, TY - 0.12, 9.42), (1.75, 0.8, 0.3), m_cal, rot=(0, -sg * 0.52, 0))
+    caja("SC_Portada_Voluta_" + str(sg), (PX + sg * 1.95, TY - 0.12, 8.3), (1.2, 0.6, 0.45), m_cal, rot=(0, sg * 0.5, 0))
+caja("SC_Portada_Hornacina", (PX, TY - 0.42, 8.5), (1.0, 0.22, 1.1), m_hueco)
+cilindro("SC_Portada_Cruz_Poste", (PX, TY - 0.12, 10.2), 0.07, 1.1, m_piedra, vertices=6)
+caja("SC_Portada_Cruz_Brazo", (PX, TY - 0.12, 10.45), (0.08, 0.08, 0.6), m_piedra, rot=(0, 1.5708, 0))
+# Hojas de madera con postigo y gradas de piedra
+vano_arco("SC_Portada_Hoja", PX, TY - 0.56, 0.0, 0.0, 0.0, 3.5, 2.5, 0.16, 3.5, m_madera, tipo=0, pasos=12)
+for k in range(7):
+    caja("SC_Portada_Tabla_" + str(k), (PX - 1.08 + k * 0.36, TY - 0.64, 1.75), (0.28, 0.06, 3.5), m_madera)
+caja("SC_Portada_Postigo", (PX - 0.6, TY - 0.68, 1.3), (0.9, 0.05, 2.1), m_madera)
+caja("SC_Portada_Clavo", (PX, TY - 0.68, 2.6), (2.2, 0.05, 0.1), m_hierro)
+for k in range(2):
+    caja("SC_Portada_Grada_" + str(k), (PX, TY - 1.05 - k * 0.5, 0.2 - k * 0.1), (5.0 + k * 0.7, 1.0, 0.4), m_piedra)
 
 # ==========================================
 # 7. CLAUSTRO DE LAS MADRES
