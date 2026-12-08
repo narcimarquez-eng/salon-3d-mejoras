@@ -129,3 +129,20 @@ Mira el script más parecido antes de empezar uno nuevo:
 | `ayuntamiento/` | Fachada con texturas CC0 (`mat.color_map`) y optimización del GLB |
 | `puestos/` | Props ligeros de estilo Lineage 2 (pocos lados, materiales compartidos) |
 | `orco/` | Personaje con manos, pies y armadura hecho con primitivas |
+
+
+## Naranjo (naranjo/)
+
+- Árbol con follaje de imagen: atlas propio de 1024 px recortado de las hojas de sprites del usuario
+  (fondo magenta quitado con `naranjo/atlas/recortar.py` y empaquetado con `empaquetar.py`), 188
+  tarjetas recortadas por alfa + núcleo verde oscuro + tronco de tubos con la corteza en una franja
+  del mismo atlas. 1.422 triángulos, 3 materiales, 1 imagen, ~0,45 MB.
+- La cámara del visor se coloca a distancia fija (3,8 u) al pulsar Frente/Perfil: un modelo en metros
+  reales de 4 m queda con la cámara dentro. `VISTA_ZOOM=5` en el script de captura aleja después.
+- Rayas borrosas en el borde de la copa = tarjetas vistas de canto (se confirmó pintando el GLB con
+  filtrado anisótropo). Arreglo: sesgar las normales ±35–55° sobre la vertical y limitar las casi
+  horizontales. La app ahora carga las imágenes externas con `anisotropy = 8`.
+- Al principio la imagen salía dos veces en el GLB (2,2 MB): cada material la cargaba por su cuenta.
+  Ahora se comparte por URL.
+- El exportador guarda PNG de 32 bits: `scripts/aligerar_glb.py` la pasa a paleta de 256 colores
+  conservando el alfa (1.030 KB -> 320 KB).

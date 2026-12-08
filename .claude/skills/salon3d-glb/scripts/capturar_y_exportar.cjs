@@ -80,6 +80,16 @@ const URL = process.env.URL || 'http://127.0.0.1:5173/?visor-api=1';
     if (titulo) {
       await page.locator(`button[title="${titulo}"]`).first().click();
     }
+    // Los botones de vista ponen la cámara a distancia fija (3,8 u): alejar DESPUÉS de elegirla
+    // (VISTA_ZOOM pasos de rueda; útil para modelos en metros reales de más de 2–3 m).
+    const vz = Number(process.env.VISTA_ZOOM ?? 0);
+    if (vz > 0) {
+      await page.mouse.move(500, 500);
+      for (let i = 0; i < vz; i++) {
+        await page.mouse.wheel(0, 400);
+        await page.waitForTimeout(120);
+      }
+    }
     await page.waitForTimeout(2500);
     await page.screenshot({ path: `${prefijo}_${archivo}.png` });
   };

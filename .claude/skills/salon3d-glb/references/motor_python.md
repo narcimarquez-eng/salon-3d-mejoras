@@ -84,6 +84,27 @@ Entradas que entiende el BSDF: `Base Color`, `Metallic`, `Roughness`, `Coat Weig
   usa una imagen (texturas CC0 `cal_blanca`, `teja_arcilla` o una de "Mis texturas") y
   `mat.color_map_scale = 2.5` fija los metros por repetición.
 
+### Follaje con imagen recortada (atlas con transparencia)
+
+Probado en `naranjo/naranjo.py`. Para hojas, ramas o rejas sacadas de una imagen PNG con canal alfa:
+
+```python
+mat = bpy.data.materials.new(name="NJ_Hojas")
+mat.use_nodes = True
+bsdf = mat.node_tree.nodes.get("Principled BSDF")
+tex = mat.node_tree.nodes.new('ShaderNodeTexImage')
+tex.image = bpy.data.images.load("/assets/naranjo/naranjo_atlas.png")   # ruta dentro de public/
+mat.node_tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+mat.blend_method = 'CLIP'     # recorte por alfa: alphaTest 0,5, doble cara; en el GLB sale alphaMode MASK
+```
+
+- Las tarjetas se hacen con `mesh.from_pydata` y `uv_layers.new()`; cada cara usa sus loops en orden
+  (`capa.data[i].uv`), así que cada tarjeta lleva su rectángulo del atlas.
+- Varios materiales con la MISMA ruta comparten la textura (se carga una vez): el GLB guarda una sola imagen.
+  Úsalo para poner la corteza en una franja del mismo atlas.
+- Tarjetas tangentes a la copa se ven de canto en el contorno como rayas borrosas: gíralas ±35–55°
+  sobre la vertical y no dejes ninguna casi horizontal.
+
 ## 5. Texturas procedurales
 
 Se ponen con `mat.texture = "<id>"`. Son grises o con color propio, se repiten sin costuras y

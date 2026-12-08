@@ -1702,6 +1702,8 @@ export interface ExtendedPBRMaterialProps {
   transmission?: number;
   ior?: number;
   alpha?: number;
+  /** Recorte por transparencia de la imagen (Blender: blend_method = 'CLIP'). Hojas, follaje, rejas. */
+  alphaClip?: boolean;
   bumpScale?: number;
   useNoiseBump?: boolean;
   useBackfaceCulling?: boolean;
@@ -1897,6 +1899,10 @@ function configureNewlySpawnedMesh(
 /**
  * Actualiza el color y propiedades PBR avanzadas (Clearcoat, Anisotropy, Transmission, Alpha, BumpMap) y Toon de una malla en Three.js.
  */
+/** Texturas de imagen externas ya cargadas, por URL (compartidas entre materiales). */
+const externalTextureCache = new Map<string, THREE.Texture>();
+const externalTextureWaiters = new Map<string, any[]>();
+
 function applyMaterialToThreeMesh(
   mesh: THREE.Mesh,
   color: THREE.Color,
@@ -2087,6 +2093,16 @@ function applyMaterialToThreeMesh(
     stdMat.transparent = isTransparent;
     stdMat.opacity = isTransparent ? Math.min(alphaVal, 1.0 - transVal * 0.55) : 1.0;
     stdMat.side = sideMode;
+    // Recorte por transparencia (hojas): el canal alfa de la imagen decide qué píxeles existen.
+    // Se exporta al GLB como alphaMode MASK, que todos los motores dibujan sin ordenar.
+    if (extraPbr?.alphaClip) {
+      stdMat.alphaTest = 0.5;
+      stdMat.transparent = false;
+      stdMat.opacity = 1.0;
+      stdMat.side = THREE.DoubleSide;
+    } else if (stdMat.alphaTest) {
+      stdMat.alphaTest = 0;
+    }
 
     // Normal, rugosidad y metalicidad del mapa de imagen (PBR CC0 / Poly Haven)
     stdMat.normalMap = imageSet?.normal ?? null;
@@ -4362,22 +4378,45 @@ export async function executeBlenderPythonScript(
 
     const url = resolveTextureUrl(rawUrlOrPath);
     if (!url) return;
+    // Una misma imagen usada por varios materiales (hojas y corteza de un atlas) se carga una
+    // sola vez: así el GLB la guarda una vez y no se duplica el peso.
+    const cachedTex = externalTextureCache.get(url);
+    if (cachedTex) {
+      targetMat._customImageTexture = cachedTex;
+      targetMat._sync();
+      return;
+    }
+    // Si ya se está cargando, este material espera a la misma textura
+    const waiting = externalTextureWaiters.get(url);
+    if (waiting) {
+      waiting.push(targetMat);
+      return;
+    }
+    externalTextureWaiters.set(url, [targetMat]);
     const loader = new THREE.TextureLoader();
     loader.load(
       url,
       (texture) => {
+        externalTextureCache.set(url, texture);
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.RepeatWrapping;
+        // Filtrado anisótropo: tarjetas de follaje vistas en ángulo no se emborronan
+        texture.anisotropy = 8;
         texture.needsUpdate = true;
-        targetMat._customImageTexture = texture;
-        targetMat._sync();
+        const mats = externalTextureWaiters.get(url) || [targetMat];
+        externalTextureWaiters.delete(url);
+        for (const m of mats) {
+          m._customImageTexture = texture;
+          m._sync();
+        }
         if (onLoadedMsg) {
           onLoadedMsg(`Textura externa cargada con THREE.SRGBColorSpace: ${rawUrlOrPath || url}`);
         }
       },
       undefined,
       (err) => {
+        externalTextureWaiters.delete(url);
         console.warn('Error cargando textura externa con THREE.TextureLoader:', err);
       }
     );
@@ -4605,6 +4644,7 @@ export async function executeBlenderPythonScript(
           transmission: this._transmission,
           ior: this._ior,
           alpha: this._alpha,
+          alphaClip: ['CLIP', 'HASHED', 'ALPHA_CLIP', 'MASK'].includes(String(this.blend_method || '').toUpperCase()),
           useNoiseBump: this._useNoiseBump,
           bumpScale: this._bumpScale,
           useBackfaceCulling: this.use_backface_culling,

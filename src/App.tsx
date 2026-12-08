@@ -613,6 +613,8 @@ nodo.data.materials.append(mat)`);
             map: orig?.map || null,
             gradientMap: toonRamp,
             wireframe: false,
+            alphaTest: orig?.alphaTest || 0,
+            side: orig?.alphaTest ? orig.side : 0, // 0 = FrontSide
           });
         } else if (shadingMode === 'pbr') {
           mesh.material = mesh.userData.originalMaterial;

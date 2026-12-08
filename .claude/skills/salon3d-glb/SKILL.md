@@ -206,3 +206,7 @@ humano cerrado con profundidad por partes, le busca la cara, le pone botas, un e
 - `scripts/capturar_y_exportar.cjs` — ejecuta un script en la app, captura vistas y exporta el GLB.
 - `scripts/inspeccionar_glb.py` — resumen de un GLB (triángulos, piezas, materiales, transparencias).
 - `scripts/hoja_contactos.py` — junta capturas en una sola imagen.
+- `scripts/aligerar_glb.py` — pasa las imágenes PNG del GLB a paleta de 256 colores (conserva el
+  alfa) y opcionalmente las reduce; úsalo tras exportar modelos con texturas de imagen.
+- Modelos de más de 2–3 m en metros reales: lanza la captura con `VISTA_ZOOM=5` (la vista de la
+  app pone la cámara a distancia fija y quedaría dentro del modelo).
