@@ -3,7 +3,7 @@ import math
 
 # COORD_MODE: Z_UP
 # ==============================================================================
-# MONASTERIO DE SANTA CLARA (Moguer, Huelva) - version 1
+# MONASTERIO DE SANTA CLARA (Moguer, Huelva) - version 2
 # ==============================================================================
 # Conjunto gotico-mudejar fundado en 1337. Monumento Nacional desde 1931.
 # Partes modeladas:
@@ -13,6 +13,11 @@ import math
 #     dos logias altas de once arcos de medio punto sobre columnas (lados N y E).
 #   - Pabellon de dormitorios al norte, claustrillo mudejar y enfermeria al oeste.
 #   - Plaza de las Monjas al sur, con el empedrado de circulos y los naranjos.
+#   - Muralla encalada con almenas cuadradas cerrando el compas por la plaza
+#     (de punta a punta, con el hueco de la portada) y por las calles laterales.
+#   - Dos patios chicos de una sola planta: el claustrillo, con arcos de
+#     herradura de ladrillo y rosaleda, y el patio del compas, con arcos de
+#     medio punto de ladrillo, empedrado y maceton en el centro.
 #
 # FUENTES (medidas tomadas de Wikipedia es, "Monasterio de Santa Clara (Moguer)"):
 #   superficie total 9.834 m2; nave central 8,80 m de ancho, ~32 m de largo y 15 m
@@ -27,6 +32,9 @@ import math
 #   numero de arcos de la galeria baja (6 por lado), altura de la planta alta del
 #   claustro, forma y altura exactas de la espadana, reparto de huecos y oculos,
 #   contorno de las alas de poniente y del pabellon norte, y todos los colores.
+#   Tambien el trazado y la altura de la muralla almenada, la posicion del segundo
+#   patio chico y el numero de arcos de los dos patios: estan medidos a ojo sobre
+#   las fotos de la plaza, de las vistas aereas y de los dos patios.
 #
 # Ejes: X = este (la iglesia se alarga en X, la cabecera al este),
 #       Y = norte (la fachada de la iglesia y la plaza miran a Y negativo),
@@ -169,7 +177,7 @@ def ancho_apuntado(s, h):
     return w
 
 
-def hueco_arco(pref, ox, oy, rz, u, v, zb, span, grosor, z_top, mat, tipo=1, pasos=9):
+def hueco_arco(pref, ox, oy, rz, u, v, zb, span, grosor, z_top, mat, tipo=1, pasos=9, fuera=0):
     # Rellena el muro alrededor de un arco, dejando el vano abierto.
     # tipo 1 = apuntado, 0 = medio punto. zb = linea de imposta.
     if tipo == 1:
@@ -183,6 +191,12 @@ def hueco_arco(pref, ox, oy, rz, u, v, zb, span, grosor, z_top, mat, tipo=1, pas
             w = ancho_apuntado(span, h)
         else:
             w = ancho_medio_punto(span / 2.0, h)
+        if fuera == 1:
+            hb = k * paso
+            if tipo == 1:
+                w = ancho_apuntado(span, hb)
+            else:
+                w = ancho_medio_punto(span / 2.0, hb)
         relleno = (span - w) / 2.0
         if relleno > 0.03:
             for s in [-1, 1]:
@@ -216,6 +230,60 @@ def vano_arco(pref, ox, oy, rz, u, v, zb, span, grosor, alto_recto, mat, tipo=1,
             cajal(pref + "_A" + str(k), ox, oy, rz, u, v, zb + h, (w, grosor, paso + 0.03), mat)
 
 
+def arco_herradura(pref, ox, oy, rz, u, v, zb, hueco, grosor, z_top, mat, pasos=10):
+    # Arco de herradura: en la imposta es mas estrecho que el hueco entre
+    # machones y se abre por encima hasta tocarlos. Rellena el muro alrededor.
+    d = 0.04 * hueco
+    r = 0.46 * hueco
+    c = 0.2985 * hueco
+    flecha = c + r
+    paso = flecha / pasos
+    for k in range(pasos):
+        hlo = k * paso
+        hhi = (k + 1) * paso
+        h = (hlo + hhi) / 2.0
+        w = 0.0
+        q = r * r - (hlo - c) * (hlo - c)
+        if q > 0:
+            w = 2.0 * (math.sqrt(q) + d)
+        q = r * r - (hhi - c) * (hhi - c)
+        if q > 0:
+            w2 = 2.0 * (math.sqrt(q) + d)
+            if w2 > w:
+                w = w2
+        if w > hueco:
+            w = hueco
+        relleno = (hueco - w) / 2.0
+        if relleno > 0.03:
+            for sg in [-1, 1]:
+                cajal(pref + "_R" + str(k) + "_" + str(sg), ox, oy, rz,
+                      u + sg * (hueco + w) / 4.0, v, zb + h,
+                      (relleno, grosor, paso + 0.03), mat)
+    z_ap = zb + flecha
+    if z_top > z_ap + 0.05:
+        cajal(pref + "_Enjuta", ox, oy, rz, u, v, (z_ap + z_top) / 2.0,
+              (hueco + 0.1, grosor, z_top - z_ap), mat)
+
+
+def rosca_local(pref, ox, oy, rz, u, v, zb, hueco, grosor, ancho, mat, n=15, herradura=0):
+    # Rosca de ladrillo sobre el arco, en coordenadas locales de la galeria.
+    # Tapa el escalonado del relleno y marca la curva, como en el claustrillo.
+    R = hueco / 2.0 + ancho / 2.0
+    cz = 0.0
+    a0 = 0.0
+    a1 = math.pi
+    if herradura == 1:
+        cz = 0.2985 * hueco
+        a0 = -0.70
+        a1 = math.pi + 0.70
+    paso = (a1 - a0) / n
+    for k in range(n):
+        a = a0 + (k + 0.5) * paso
+        p = lw(ox, oy, rz, u - R * math.cos(a), v)
+        caja(pref + "_D" + str(k), (p[0], p[1], zb + cz + R * math.sin(a)),
+             (ancho, grosor, R * paso * 1.18), mat, rot=(0, a, rz))
+
+
 def rosca(pref, x, y, zb, span, grosor, ancho, mat, n=11):
     # Rosca de dovelas sobre un arco de medio punto que mira a Y negativo
     r = span / 2.0 + ancho / 2.0
@@ -246,6 +314,12 @@ m_bronce = material("SC_Bronce", (0.40, 0.26, 0.095, 1.0), 0.35, 0.85)
 m_albero = material("SC_Albero", (0.47, 0.31, 0.125, 1.0), 0.96)
 m_verde = material("SC_Hoja", (0.045, 0.125, 0.030, 1.0), 0.9)
 m_tronco = material("SC_Tronco", (0.095, 0.062, 0.035, 1.0), 0.9)
+m_ladrillo_claro = material("SC_Ladrillo_Claro", (0.56, 0.425, 0.255, 1.0), 0.9)
+m_ladrillo_claro.texture = "brick_mudejar"
+m_ladrillo_claro.texture_repeat = 3.4
+m_tierra = material("SC_Tierra", (0.14, 0.095, 0.062, 1.0), 0.95)
+m_rosa_a = material("SC_Rosa_Blanca", (0.85, 0.80, 0.76, 1.0), 0.8)
+m_rosa_b = material("SC_Rosa_Roja", (0.42, 0.055, 0.075, 1.0), 0.8)
 m_losa = material("SC_Losa_Plaza", (0.58, 0.565, 0.525, 1.0), 0.8)
 m_rojizo = material("SC_Empedrado_Rojo", (0.26, 0.095, 0.055, 1.0), 0.9)
 
@@ -307,24 +381,26 @@ tejado_x("SC_Presb_Tejado", PX0, PX1, IY0, IY1, 16.8, 2.6, m_teja, volado=0.8)
 # --- Abside poligonal (misma anchura que la nave central, 6 contrafuertes) ---
 AR = 4.25
 AYC = (NY0 + NY1) / 2.0
-cilindro("SC_Abside_Muro", (AX, AYC, 6.3), AR, 12.6, m_ladrillo, vertices=8, rot=(0, 0, math.pi / 8.0))
-cilindro("SC_Abside_Cornisa", (AX, AYC, 12.8), AR + 0.3, 0.45, m_ladrillo, vertices=8, rot=(0, 0, math.pi / 8.0))
-cilindro("SC_Abside_Pretil", (AX, AYC, 13.5), AR + 0.1, 1.1, m_ladrillo, vertices=8, rot=(0, 0, math.pi / 8.0))
-cono("SC_Abside_Tejado", (AX, AYC, 13.7), AR - 0.1, 0.7, 1.6, m_teja, vertices=8, rot=(0, 0, math.pi / 8.0))
+cilindro("SC_Abside_Muro", (AX, AYC, 7.5), AR, 15.0, m_ladrillo, vertices=8, rot=(0, 0, math.pi / 8.0))
+cilindro("SC_Abside_Cornisa", (AX, AYC, 15.2), AR + 0.35, 0.5, m_ladrillo, vertices=8, rot=(0, 0, math.pi / 8.0))
+cilindro("SC_Abside_Pretil", (AX, AYC, 15.9), AR + 0.12, 0.9, m_ladrillo, vertices=8, rot=(0, 0, math.pi / 8.0))
+cono("SC_Abside_Tejado", (AX, AYC, 16.4), AR - 0.1, 0.7, 1.6, m_teja, vertices=8, rot=(0, 0, math.pi / 8.0))
 # Seis contrafuertes en las aristas del poligono
 for k in range(6):
     a = math.radians(-112.5 + k * 45.0)
     bx = AX + (AR + 0.3) * math.cos(a)
     by = AYC + (AR + 0.3) * math.sin(a)
-    caja("SC_Abside_Contraf_" + str(k), (bx, by, 6.0), (0.85, 1.0, 12.0), m_ladrillo, rot=(0, 0, a))
-    caja("SC_Abside_Cor1_" + str(k), (bx, by, 12.15), (1.15, 1.3, 0.26), m_ladrillo, rot=(0, 0, a))
-    caja("SC_Abside_Cor2_" + str(k), (bx, by, 12.45), (0.95, 1.1, 0.3), m_ladrillo, rot=(0, 0, a))
+    caja("SC_Abside_Contraf_" + str(k), (bx + 0.55 * math.cos(a), by + 0.55 * math.sin(a), 7.2), (1.15, 2.0, 14.4), m_ladrillo, rot=(0, 0, a))
+    caja("SC_Abside_Cor1_" + str(k), (bx + 0.55 * math.cos(a), by + 0.55 * math.sin(a), 14.55), (1.45, 2.3, 0.28), m_ladrillo, rot=(0, 0, a))
+    caja("SC_Abside_Cor2_" + str(k), (bx + 0.55 * math.cos(a), by + 0.55 * math.sin(a), 14.92), (1.25, 2.1, 0.46), m_teja, rot=(0, 0, a))
 # Ventanas estrechas del abside
 for k in range(3):
     a = math.radians(-45.0 + k * 45.0)
     wx = AX + (AR - 0.05) * math.cos(a)
     wy = AYC + (AR - 0.05) * math.sin(a)
-    vano_arco("SC_Abside_Vent_" + str(k), wx, wy, a + math.pi / 2.0, 0.0, 0.0, 9.0, 0.8, 0.5, 2.6, m_hueco, tipo=1, pasos=6)
+    vano_arco("SC_Abside_Vent_" + str(k), wx, wy, a + math.pi / 2.0, 0.0, 0.0, 12.0, 1.0, 0.55, 6.4, m_hueco, tipo=1, pasos=7)
+    cajal("SC_Abside_Jamba_" + str(k), wx, wy, a + math.pi / 2.0, 0.0, 0.1, 9.0, (1.7, 0.3, 7.2), m_ladrillo)
+    cilindro("SC_Abside_Oculo_" + str(k), (wx + 0.08 * math.cos(a), wy + 0.08 * math.sin(a), 12.35), 0.34, 0.4, m_hueco, vertices=10, rot=(math.pi / 2.0, 0, a))
 
 # ==========================================
 # 4. IGLESIA: CONTRAFUERTES, CORNISAS Y HUECOS DEL MURO SUR
@@ -437,9 +513,44 @@ caja("SC_Esp_Cruz_Brazo2", (EX, EY, ETOP + 3.45), (0.1, 0.55, 0.1), m_hierro)
 # 6. TAPIA BLANCA DEL COMPAS Y PORTADA DE LA IGLESIA
 # ==========================================
 TY = -2.6
-caja("SC_Tapia", (19.0, TY, 2.35), (40.0, 0.55, 4.7), m_cal)
-caja("SC_Tapia_Albardilla", (19.0, TY, 4.78), (40.2, 0.8, 0.22), m_cal)
-caja("SC_Tapia_Este", (38.6, 1.5, 2.35), (0.55, 8.2, 4.7), m_cal)
+H_MUR = 4.9
+
+def muro_almenado(pref, x0, x1, y0, y1, alto, n, mat, sin0=1.0, sin1=0.0):
+    # Muro encalado rematado con almenas cuadradas, como el de la Plaza de las
+    # Monjas. sin0..sin1 marca el tramo (en x o en y) que se queda sin almena.
+    caja(pref, ((x0 + x1) / 2.0, (y0 + y1) / 2.0, alto / 2.0),
+         (x1 - x0, y1 - y0, alto), mat)
+    caja(pref + "_Zocalo", ((x0 + x1) / 2.0, (y0 + y1) / 2.0, 0.6),
+         (x1 - x0 + 0.1, y1 - y0 + 0.1, 1.2), mat)
+    ax = x1 - x0
+    ay = y1 - y0
+    if ax > ay:
+        paso = (ax - 1.0) / (n - 1)
+        for k in range(n):
+            c = x0 + 0.5 + k * paso
+            if c < sin0 or c > sin1:
+                caja(pref + "_Alm_" + str(k), (c, (y0 + y1) / 2.0, alto + 0.34),
+                     (0.78, ay + 0.18, 0.68), mat)
+                caja(pref + "_Alc_" + str(k), (c, (y0 + y1) / 2.0, alto + 0.74),
+                     (0.58, ay + 0.08, 0.13), mat)
+    else:
+        paso = (ay - 1.0) / (n - 1)
+        for k in range(n):
+            c = y0 + 0.5 + k * paso
+            if c < sin0 or c > sin1:
+                caja(pref + "_Alm_" + str(k), ((x0 + x1) / 2.0, c, alto + 0.34),
+                     (ax + 0.18, 0.78, 0.68), mat)
+                caja(pref + "_Alc_" + str(k), ((x0 + x1) / 2.0, c, alto + 0.74),
+                     (ax + 0.08, 0.58, 0.13), mat)
+
+# Frente del compas sobre la plaza: almenado de punta a punta, con el hueco
+# de la portada de la iglesia. La iglesia asoma por detras.
+muro_almenado("SC_Muralla_Sur", -25.0, 40.0, TY - 0.3, TY + 0.3, H_MUR, 43, m_cal, 17.4, 24.6)
+muro_almenado("SC_Muralla_Oeste", -25.6, -25.0, TY - 0.3, 20.0, H_MUR, 15, m_cal)
+# Portillo con arco de medio punto en el tramo de poniente
+vano_arco("SC_Muralla_Portillo", 6.0, TY - 0.33, 0.0, 0.0, 0.0, 2.35, 1.5, 0.35, 2.35,
+          m_madera, tipo=0, pasos=6)
+
 
 PX = 21.0
 # Portada blanca con pilastras, friso, fronton partido y hornacina
@@ -648,50 +759,91 @@ tejado_x("SC_Refect_Tejado", RX0, RX1, RY0, RY1, 9.2, 2.0, m_teja, volado=0.7)
 # ==========================================
 # 9. CLAUSTRILLO MUDEJAR Y ENFERMERIA (poniente)
 # ==========================================
+def galeria_chica(pref, ox, oy, rz, largo, n, fondo, imp, z_muro, z_alero,
+                  herradura, mat_arco, mat_muro):
+    # Galeria de una sola planta: machones de ladrillo, arcos de ladrillo y
+    # colgadizo de teja que vierte al patio (los dos patios chicos del convento).
+    paso = largo / n
+    for k in range(n + 1):
+        u = -largo / 2.0 + k * paso
+        cajal(pref + "_Machon_" + str(k), ox, oy, rz, u, 0.0, z_muro / 2.0,
+              (0.55, 0.78, z_muro), mat_arco)
+        cajal(pref + "_Imposta_" + str(k), ox, oy, rz, u, 0.0, imp + 0.09,
+              (0.74, 0.88, 0.16), mat_arco)
+    for k in range(n):
+        u = -largo / 2.0 + (k + 0.5) * paso
+        if herradura == 1:
+            arco_herradura(pref + "_Arco_" + str(k), ox, oy, rz, u, 0.0, imp + 0.18,
+                           paso - 0.55, 0.78, z_muro, mat_arco, pasos=16)
+            rosca_local(pref + "_Rosca_" + str(k), ox, oy, rz, u, -0.40, imp + 0.18,
+                        paso - 0.55, 0.26, 0.42, mat_arco, n=18, herradura=1)
+        else:
+            hueco_arco(pref + "_Arco_" + str(k), ox, oy, rz, u, 0.0, imp + 0.18,
+                       paso - 0.55, 0.78, z_muro, mat_arco, tipo=0, pasos=14, fuera=1)
+            rosca_local(pref + "_Rosca_" + str(k), ox, oy, rz, u, -0.40, imp + 0.18,
+                        paso - 0.55, 0.26, 0.42, mat_arco, n=14, herradura=0)
+    cajal(pref + "_Solado", ox, oy, rz, 0.0, fondo / 2.0 + 0.3, 0.12,
+          (largo + 0.6, fondo + 0.7, 0.24), m_rojizo)
+    cajal(pref + "_Fondo", ox, oy, rz, 0.0, fondo + 0.3, z_alero / 2.0,
+          (largo + 1.4, 0.6, z_alero), mat_muro)
+    cajal(pref + "_Cornisa", ox, oy, rz, 0.0, 0.1, z_muro + 0.17, (largo + 1.4, 1.1, 0.32), mat_arco)
+    faldon_local(pref + "_Tejado", ox, oy, rz, 0.0, -0.6, fondo + 0.95,
+                 z_muro + 0.5, z_alero + 0.1, largo + 1.7, m_teja)
+
+
+def patio_chico(pref, cx, cy, hx, hy, fondo, nx, ny, herradura,
+                mat_arco, mat_muro, suelo, imp=2.85, z_muro=5.3, z_alero=6.9):
+    galeria_chica(pref + "_S", cx, cy - hy, math.pi, 2.0 * hx, nx, fondo, imp,
+                  z_muro, z_alero, herradura, mat_arco, mat_muro)
+    galeria_chica(pref + "_N", cx, cy + hy, 0.0, 2.0 * hx, nx, fondo, imp,
+                  z_muro, z_alero, herradura, mat_arco, mat_muro)
+    galeria_chica(pref + "_O", cx - hx, cy, math.pi / 2.0, 2.0 * hy, ny, fondo, imp,
+                  z_muro, z_alero, herradura, mat_arco, mat_muro)
+    galeria_chica(pref + "_E", cx + hx, cy, -math.pi / 2.0, 2.0 * hy, ny, fondo, imp,
+                  z_muro, z_alero, herradura, mat_arco, mat_muro)
+    caja(pref + "_Suelo", (cx, cy, 0.09), (2.0 * hx + 1.5, 2.0 * hy + 1.5, 0.22), suelo)
+
+
+# --- Claustrillo mudejar: arcos de herradura de ladrillo y rosaleda ---
 QX = -14.5
 QY = 46.0
-QPX = 4.5      # semiancho del patio del claustrillo (13,65 x 16,41 segun la fuente)
-QPY = 3.8
-QG = 4.0       # fondo de las crujias
-# Cuatro crujias alrededor del patio (no un bloque macizo: el patio queda abierto)
-for lado in range(4):
-    if lado == 0:
-        ox = QX
-        oy = QY - QPY
-        rz = math.pi
-        largo = 2 * QPX
-    if lado == 1:
-        ox = QX
-        oy = QY + QPY
-        rz = 0.0
-        largo = 2 * QPX
-    if lado == 2:
-        ox = QX - QPX
-        oy = QY
-        rz = math.pi / 2.0
-        largo = 2 * QPY
-    if lado == 3:
-        ox = QX + QPX
-        oy = QY
-        rz = -math.pi / 2.0
-        largo = 2 * QPY
-    cajal("SC_Qll_Crujia_" + str(lado), ox, oy, rz, 0.0, QG / 2.0 + 1.0, 3.75,
-          (largo + 2 * QG + 2.0, QG + 2.0, 7.5), m_cal)
-    cajal("SC_Qll_Cornisa_" + str(lado), ox, oy, rz, 0.0, QG / 2.0 + 1.0, 7.65,
-          (largo + 2 * QG + 2.3, QG + 2.3, 0.35), m_cal)
-    cajal("SC_Qll_Sombra_" + str(lado), ox, oy, rz, 0.0, 1.5, 2.7, (largo, 2.4, 5.4), m_hueco)
-    pasoq = largo / 3.0
-    for k in range(4):
-        u = -largo / 2.0 + k * pasoq
-        pq = lw(ox, oy, rz, u, 0.35)
-        cilindro("SC_Qll_Pilar_" + str(lado) + "_" + str(k), (pq[0], pq[1], 1.9), 0.33, 3.8, m_cal, vertices=8, rot=(0, 0, math.pi / 8.0))
-    for k in range(3):
-        u = -largo / 2.0 + (k + 0.5) * pasoq
-        hueco_arco("SC_Qll_Arco_" + str(lado) + "_" + str(k), ox, oy, rz, u, 0.35, 3.8, pasoq - 0.7, 0.65, 6.3, m_cal, tipo=1, pasos=7)
-        cajal("SC_Qll_Alfiz_" + str(lado) + "_" + str(k), ox, oy, rz, u, 0.0, 6.1, (pasoq + 0.1, 0.2, 0.34), m_cal)
-    faldon_local("SC_Qll_Tejado_" + str(lado), ox, oy, rz, 0.0, -0.45, QG + 2.4, 7.8, 9.4, largo + 2 * QG + 4.6, m_teja)
-caja("SC_Qll_Patio_Suelo", (QX, QY, 0.08), (2 * QPX, 2 * QPY, 0.2), m_albero)
-caja("SC_Qll_Patio_Jardin", (QX, QY, 0.16), (2 * QPX - 2.0, 2 * QPY - 1.6, 0.14), m_verde)
+patio_chico("SC_Qll", QX, QY, 5.0, 3.6, 3.2, 4, 3, 1, m_ladrillo_claro, m_ladrillo_claro, m_rojizo)
+for sx in [-1, 1]:
+    for sy in [-1, 1]:
+        caja("SC_Qll_Cuadro_" + str(sx) + "_" + str(sy),
+             (QX + sx * 2.4, QY + sy * 1.72, 0.24), (3.8, 2.5, 0.14), m_tierra)
+        for k in range(3):
+            rx = QX + sx * 2.4 - 1.3 + k * 1.3
+            for j in range(2):
+                ry = QY + sy * 1.72 - 0.5 + j * 1.0
+                nb = str(sx) + str(sy) + str(k) + str(j)
+                cilindro("SC_Qll_Rosal_" + nb, (rx, ry, 0.5), 0.045, 0.6, m_verde, vertices=5)
+                esfera("SC_Qll_Mata_" + nb, (rx, ry, 1.0), 0.42, m_verde,
+                       escala=(1.0, 1.0, 1.15), segmentos=7, anillos=5)
+                mr = m_rosa_a
+                if (k + j) == 1:
+                    mr = m_rosa_b
+                esfera("SC_Qll_Flor_" + nb, (rx, ry, 1.34), 0.14, mr, segmentos=6, anillos=4)
+# --- Patio chico del compas: arcos de medio punto y empedrado ---
+P2X = -13.0
+P2Y = 11.0
+patio_chico("SC_Pat2", P2X, P2Y, 3.6, 2.4, 2.9, 3, 2, 0, m_ladrillo_claro, m_cal, m_albero)
+caja("SC_Pat2_Peana", (P2X, P2Y, 0.26), (1.35, 1.35, 0.34), m_piedra, rot=(0, 0, 0.52))
+cono("SC_Pat2_Maceton", (P2X, P2Y, 0.78), 0.5, 0.33, 0.7, m_rojizo, vertices=14)
+esfera("SC_Pat2_Flores", (P2X, P2Y, 1.2), 0.44, m_verde, escala=(1.0, 1.0, 0.55), segmentos=8, anillos=5)
+for k in range(3):
+    esfera("SC_Pat2_Flor_" + str(k), (P2X - 0.3 + k * 0.3, P2Y - 0.12 + k * 0.12, 1.38),
+           0.1, m_rosa_b, segmentos=6, anillos=4)
+# Macetas de palmito en las esquinas, como en la foto
+for sx in [-1, 1]:
+    for sy in [-1, 1]:
+        nb = str(sx) + str(sy)
+        cono("SC_Pat2_Tiesto_" + nb, (P2X + sx * 2.9, P2Y + sy * 1.75, 0.32), 0.3, 0.2, 0.52, m_rojizo, vertices=10)
+        for j in range(6):
+            ang = math.pi * 2.0 * j / 6.0
+            caja("SC_Pat2_Palma_" + nb + "_" + str(j),
+                 (P2X + sx * 2.9 + 0.30 * math.cos(ang), P2Y + sy * 1.75 + 0.30 * math.sin(ang), 0.85),
+                 (0.78, 0.1, 0.05), m_verde, rot=(0.0, -0.62, ang))
 
 # Enfermeria renacentista: dos plantas de arcos pareados sobre columnas
 EFX0, EFX1 = -24.0, -6.0
@@ -707,20 +859,8 @@ for k in range(6):
 # ==========================================
 # 10. CERCA ALMENADA DEL CONJUNTO
 # ==========================================
-def cerca(nombre, x0, x1, y0, y1, n, alto=5.2):
-    caja(nombre, ((x0 + x1) / 2.0, (y0 + y1) / 2.0, alto / 2.0), (x1 - x0, y1 - y0, alto), m_cal)
-    if (x1 - x0) > (y1 - y0):
-        for k in range(n):
-            caja(nombre + "_Almena_" + str(k), (x0 + 0.8 + k * (x1 - x0 - 1.6) / (n - 1), (y0 + y1) / 2.0, alto + 0.3),
-                 (0.85, (y1 - y0) + 0.12, 0.6), m_cal)
-    else:
-        for k in range(n):
-            caja(nombre + "_Almena_" + str(k), ((x0 + x1) / 2.0, y0 + 0.8 + k * (y1 - y0 - 1.6) / (n - 1), alto + 0.3),
-                 ((x1 - x0) + 0.12, 0.85, 0.6), m_cal)
-
-cerca("SC_Cerca_Oeste", -24.6, -24.0, 22.0, 62.0, 25)
-cerca("SC_Cerca_Norte", -24.6, 52.6, 61.4, 62.0, 48)
-cerca("SC_Cerca_Este", 52.0, 52.6, 18.0, 62.0, 27)
-cerca("SC_Cerca_SurOeste", -24.6, 0.0, 18.0, 18.6, 15)
+muro_almenado("SC_Cerca_Oeste", -25.6, -25.0, 20.0, 62.0, H_MUR, 28, m_cal)
+muro_almenado("SC_Cerca_Norte", -25.6, 52.6, 61.4, 62.0, H_MUR, 51, m_cal)
+muro_almenado("SC_Cerca_Este", 52.0, 52.6, 14.0, 62.0, H_MUR, 32, m_cal)
 
 print("Monasterio de Santa Clara de Moguer v1 generado")
