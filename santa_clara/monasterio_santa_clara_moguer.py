@@ -3,7 +3,7 @@ import math
 
 # COORD_MODE: Z_UP
 # ==============================================================================
-# MONASTERIO DE SANTA CLARA (Moguer, Huelva) - version 7
+# MONASTERIO DE SANTA CLARA (Moguer, Huelva) - version 8
 # ==============================================================================
 # Conjunto gotico-mudejar fundado en 1337. Monumento Nacional desde 1931.
 # Partes modeladas:
@@ -816,63 +816,46 @@ def patio_chico(pref, cx, cy, hx, hy, fondo, nx, ny, herradura,
     caja(pref + "_Suelo", (cx, cy, 0.09), (2.0 * hx + 1.5, 2.0 * hy + 1.5, 0.22), suelo)
 
 
-# --- Primer patio (puntos azules): arcos de herradura, con su colgadizo de teja ---
+# --- Primer patio (puntos azules): arcos de medio punto, empedrado y maceton ---
 P2X = -46.5
 P2Y = 8.2
-patio_chico("SC_Pat2", P2X, P2Y, 3.15, 6.45, 2.8, 2, 4, 1, m_ladrillo_claro, m_ladrillo_claro, m_rojizo,
+patio_chico("SC_Pat2", P2X, P2Y, 3.15, 6.45, 2.8, 2, 4, 0, m_ladrillo_claro, m_cal, m_albero,
             paso_sur=0.0, paso_norte=0.0)
+caja("SC_Pat2_Peana", (P2X, P2Y, 0.26), (1.35, 1.35, 0.34), m_piedra, rot=(0, 0, 0.52))
+cono("SC_Pat2_Maceton", (P2X, P2Y, 0.78), 0.5, 0.33, 0.7, m_rojizo, vertices=14)
+esfera("SC_Pat2_Flores", (P2X, P2Y, 1.2), 0.44, m_verde, escala=(1.0, 1.0, 0.55), segmentos=8, anillos=5)
+for k in range(3):
+    esfera("SC_Pat2_Flor_" + str(k), (P2X - 0.3 + k * 0.3, P2Y - 0.12 + k * 0.12, 1.38),
+           0.1, m_rosa_b, segmentos=6, anillos=4)
+for sx in [-1, 1]:
+    for sy in [-1, 1]:
+        nb = str(sx) + str(sy)
+        cono("SC_Pat2_Tiesto_" + nb, (P2X + sx * 2.4, P2Y + sy * 5.0, 0.32), 0.3, 0.2, 0.52, m_rojizo, vertices=10)
+        for j in range(6):
+            ang = math.pi * 2.0 * j / 6.0
+            caja("SC_Pat2_Palma_" + nb + "_" + str(j),
+                 (P2X + sx * 2.4 + 0.30 * math.cos(ang), P2Y + sy * 5.0 + 0.30 * math.sin(ang), 0.85),
+                 (0.78, 0.1, 0.05), m_verde, rot=(0.0, -0.62, ang))
+
+# --- Segundo patio (puntos rojos): el claustrillo, con su diseno original ---
+QX = -48.0
+QY = 30.65
+patio_chico("SC_Qll", QX, QY, 3.3, 6.65, 2.9, 2, 4, 1, m_ladrillo_claro, m_ladrillo_claro, m_rojizo,
+            paso_sur=0.0)
 for sy in [-1, 1]:
-    caja("SC_Pat2_Cuadro_" + str(sy), (P2X, P2Y + sy * 3.1, 0.24), (5.2, 4.4, 0.14), m_tierra)
+    caja("SC_Qll_Cuadro_" + str(sy), (QX, QY + sy * 3.2, 0.24), (5.4, 4.6, 0.14), m_tierra)
     for k in range(3):
-        rx = P2X - 1.6 + k * 1.6
+        rx = QX - 1.7 + k * 1.7
         for j in range(2):
-            ry = P2Y + sy * 3.1 - 1.0 + j * 2.0
+            ry = QY + sy * 3.2 - 1.05 + j * 2.1
             nb = str(sy) + str(k) + str(j)
-            cilindro("SC_Pat2_Rosal_" + nb, (rx, ry, 0.5), 0.045, 0.6, m_verde, vertices=5)
-            esfera("SC_Pat2_Mata_" + nb, (rx, ry, 1.0), 0.42, m_verde,
+            cilindro("SC_Qll_Rosal_" + nb, (rx, ry, 0.5), 0.045, 0.6, m_verde, vertices=5)
+            esfera("SC_Qll_Mata_" + nb, (rx, ry, 1.0), 0.42, m_verde,
                    escala=(1.0, 1.0, 1.15), segmentos=7, anillos=5)
             mr = m_rosa_a
             if (k + j) == 1:
                 mr = m_rosa_b
-            esfera("SC_Pat2_Flor_" + nb, (rx, ry, 1.34), 0.14, mr, segmentos=6, anillos=4)
-
-# --- Segundo patio (puntos rojos): patio abierto, SIN tejado, solo sus muros ---
-QX = -48.0
-QY = 30.65
-QHX = 6.9
-QHY = 10.25
-def patio_abierto(pref, cx, cy, hx, hy, alto, mat, puerta_sur=0):
-    caja(pref + "_Suelo", (cx, cy, 0.07), (2.0 * hx, 2.0 * hy, 0.2), m_albero)
-    for sg in [-1, 1]:
-        caja(pref + "_MuroY" + str(sg), (cx + sg * hx, cy, alto / 2.0),
-             (0.6, 2.0 * hy + 0.6, alto), mat)
-    caja(pref + "_MuroN", (cx, cy + hy, alto / 2.0), (2.0 * hx - 0.6, 0.6, alto), mat)
-    if puerta_sur == 1:
-        lado = (2.0 * hx - 0.6 - 2.6) / 2.0
-        for sg in [-1, 1]:
-            caja(pref + "_MuroS" + str(sg), (cx + sg * (1.3 + lado / 2.0), cy - hy, alto / 2.0),
-                 (lado, 0.6, alto), mat)
-        hueco_arco(pref + "_SArco", cx, cy - hy, 0.0, 0.0, 0.0, 2.9, 2.6, 0.6, alto, mat, tipo=0, pasos=12)
-    else:
-        caja(pref + "_MuroS", (cx, cy - hy, alto / 2.0), (2.0 * hx - 0.6, 0.6, alto), mat)
-
-patio_abierto("SC_Qll", QX, QY, QHX, QHY, 4.6, m_cal, puerta_sur=1)
-# Empedrado, maceton y palmitos dentro del patio abierto
-caja("SC_Qll_Anden_X", (QX, QY, 0.14), (2.0 * QHX - 2.0, 2.2, 0.12), m_losa)
-caja("SC_Qll_Anden_Y", (QX, QY, 0.14), (2.2, 2.0 * QHY - 2.0, 0.12), m_losa)
-for sx in [-1, 1]:
-    for sy in [-1, 1]:
-        caja("SC_Qll_Cuadro_" + str(sx) + str(sy),
-             (QX + sx * 3.6, QY + sy * 5.1, 0.17), (5.4, 7.4, 0.1), m_verde)
-caja("SC_Qll_Peana", (QX, QY, 0.3), (1.5, 1.5, 0.36), m_piedra, rot=(0, 0, 0.5))
-cono("SC_Qll_Maceton", (QX, QY, 0.86), 0.55, 0.36, 0.76, m_rojizo, vertices=14)
-esfera("SC_Qll_Flores", (QX, QY, 1.32), 0.48, m_verde, escala=(1.0, 1.0, 0.55), segmentos=8, anillos=5)
-for k in range(2):
-    platano("SC_Qll_Palma_" + str(k), QX + 3.6, QY - 3.4 + k * 6.8, 3.6)
-for k in range(4):
-    naranjo("SC_Qll_Naranjo_" + str(k), QX - 3.6, QY - 5.4 + k * 3.6, 0.95)
-for k in range(2):
-    naranjo("SC_Qll_Naranjo_E" + str(k), QX + 3.6, QY - 7.6 + k * 15.2, 0.95)
+            esfera("SC_Qll_Flor_" + nb, (rx, ry, 1.34), 0.14, mr, segmentos=6, anillos=4)
 
 # --- Zaguanes: de la puerta al primer patio y del primer patio al segundo ---
 def zaguan(pref, eje, fijo, a0, a1, ancho, alto):
@@ -899,7 +882,7 @@ def zaguan(pref, eje, fijo, a0, a1, ancho, alto):
         faldon_y(pref + "_Tejado", cen, largo + 1.2, fijo - ancho / 2.0 - 0.6,
                  fijo + ancho / 2.0 + 0.6, alto + 0.44, alto + 1.1, m_teja)
 
-zaguan("SC_Zaguan_1", 0, -47.0, P2Y + 9.85, QY - QHY, 2.4, 4.2)
+zaguan("SC_Zaguan_1", 0, -47.2, P2Y + 9.95, QY - 10.25, 2.4, 4.2)
 
 # --- Enfermeria renacentista, asomada al jardin de poniente ---
 EFX0, EFX1 = -43.0, -31.0
@@ -1002,13 +985,13 @@ for k in range(4):
     platano("SC_Jard_O_Palma_" + str(k), -78.0, 49.0 + k * 6.0, 4.6)
 
 # Patio ajardinado de levante, detras de la muralla de ladrillo
-jardin("SC_Jard_E", 9.0, 25.0, 24.0, 51.0, 5, 8)
+jardin("SC_Jard_E", 9.0, 32.0, 21.0, 52.0, 5, 8)
+for k in range(4):
+    pino("SC_Jard_E_Pino_" + str(k), 13.0 + (k % 2) * 11.0, 27.0 + k * 7.5, 6.8)
 for k in range(3):
-    pino("SC_Jard_E_Pino_" + str(k), 12.5 + (k % 2) * 8.5, 30.0 + k * 8.0, 6.8)
-for k in range(3):
-    platano("SC_Jard_E_Palma_" + str(k), 22.0, 28.0 + k * 8.0, 4.2)
-cilindro("SC_Jard_E_Brocal", (17.0, 37.5, 0.55), 0.62, 0.9, m_piedra, vertices=12)
-cilindro("SC_Jard_E_Boca", (17.0, 37.5, 1.02), 0.42, 0.1, m_hueco, vertices=12)
+    platano("SC_Jard_E_Palma_" + str(k), 28.5, 27.0 + k * 10.0, 4.2)
+cilindro("SC_Jard_E_Brocal", (20.5, 36.5, 0.55), 0.62, 0.9, m_piedra, vertices=12)
+cilindro("SC_Jard_E_Boca", (20.5, 36.5, 1.02), 0.42, 0.1, m_hueco, vertices=12)
 
 # ==========================================
 # 9c. ZONA ESTE: PLAZA PORTOCARRERO, CERCA DE LADRILLO Y PORTON CON REJA
@@ -1052,18 +1035,6 @@ for k in range(11):
 caja("SC_Porton_Travesano_1", ((EX0 + EX1) / 2.0, EGY, 0.9), (0.09, 2.6, 0.1), m_hierro)
 caja("SC_Porton_Travesano_2", ((EX0 + EX1) / 2.0, EGY, 3.4), (0.09, 2.6, 0.1), m_hierro)
 caja("SC_Porton_Sombra", (EX0 - 0.9, EGY, 2.3), (0.4, 2.5, 4.6), m_hueco)
-
-# --- Crujia baja de ladrillo por dentro de la cerca ---
-LBX0, LBX1 = 25.6, 32.6
-LBY0, LBY1 = 20.0, 50.0
-caja("SC_Crujia_Este", ((LBX0 + LBX1) / 2.0, (LBY0 + LBY1) / 2.0, 3.0), (LBX1 - LBX0, LBY1 - LBY0, 6.0), m_ladrillo)
-caja("SC_Crujia_Este_Cornisa", ((LBX0 + LBX1) / 2.0, (LBY0 + LBY1) / 2.0, 6.15), (LBX1 - LBX0 + 0.5, LBY1 - LBY0 + 0.5, 0.3), m_ladrillo)
-faldon_y("SC_Crujia_Este_Tejado", (LBX0 + LBX1) / 2.0, LBX1 - LBX0 + 1.4, LBY0 - 0.6, LBY1 + 0.6, 6.4, 8.1, m_teja)
-for k in range(8):
-    yv = LBY0 + 2.6 + k * (LBY1 - LBY0 - 5.2) / 7.0
-    caja("SC_Crujia_Este_Vent_" + str(k), (EX1 - 0.12, yv, 3.4), (0.3, 0.95, 1.3), m_hueco)
-    for j in range(3):
-        caja("SC_Crujia_Este_Reja_" + str(k) + "_" + str(j), (EX1 + 0.02, yv - 0.3 + j * 0.3, 3.4), (0.05, 0.05, 1.25), m_hierro)
 
 # --- Plaza Portocarrero: empedrado y aparcamiento delante de la cabecera ---
 caja("SC_Portocarrero_Suelo", (44.8, 26.0, -0.02), (22.4, 52.0, 0.16), m_losa)
