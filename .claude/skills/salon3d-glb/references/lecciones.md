@@ -152,3 +152,23 @@ Mira el script más parecido antes de empezar uno nuevo:
   ramitas pequeñas por fuera con el tallo hacia dentro. Ya no hace falta tubo 3D ni franja de
   corteza: un solo material con recorte. 852 triángulos, ~0,4 MB. Si hay láminas con troncos y
   ramas, úsalas para la estructura antes que inventar la base con primitivas.
+## Platero (estatua de bronce de Moguer, `platero/`)
+
+- **Animales y formas orgánicas**: mejor tubos de sección elíptica con `from_pydata` que sigan el
+  contorno de la foto de perfil (función `tubo` del script, con curva Catmull-Rom) que cajas y
+  esferas. Cada extremo del tubo lleva tapa: mete los extremos dentro del cuerpo o asoman discos.
+- **Textura sacada de las fotos del usuario**: recorte, quitar el degradado de luz (dividir por un
+  desenfoque grande), hacerla repetible en dos pasadas (horizontal y luego vertical; las dos a la
+  vez dejan una cruz) y sacar normal y rugosidad de la luminosidad (`platero/hacer_textura_bronce.py`).
+  Se añade a `src/utils/textureLibrary.ts` y a `public/textures/`.
+- Con `mat.color_map` la app pone el color base en blanco: **el tinte va en la imagen**, no en
+  `Base Color`.
+- La app exporta caras planas: para piezas orgánicas, `SUAVE=1` en `optimizar_juego.mjs`.
+- El visor de la app sale en negro en las capturas sin GPU con este modelo: revisa el GLB en un
+  visor three.js aparte.
+- **Platero por el panel cuadrúpedo**: el molde confundía el pecho de un burro visto de frente
+  con alas (cuello estrecho = "núcleo") y salía una losa en lo alto. Ahora `hasWings` exige que
+  lo que sobresale pase del doble del ancho de los cascos. Para depurar el molde, un
+  `console.log` en `buildProfileDriven3DMoldGeometry` leído desde Playwright (`page.on('console')`)
+  enseña `hasWings`, `fCoreTop`, `sBodyTop`, etc. Para quitar el fondo de fotos reales, rembg
+  (`isnet-general-use`) funciona muy bien (`platero/hoja_cuadrupedo/quitar_fondo.py`).
