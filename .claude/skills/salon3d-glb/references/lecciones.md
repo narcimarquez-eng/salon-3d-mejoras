@@ -641,3 +641,23 @@ Mira el script más parecido antes de empezar uno nuevo:
     cruzado, y el brazo baja en diagonal hasta el puño medido a 4x (118, 365).
   - El motor no admite diccionarios con claves negativas (`{-1: ...}`): falla con
     "Unexpected token '-'". Usa variables o listas.
+
+## Orco chamán desde mapa de profundidad (`orco_chaman_profundidad/`)
+
+- Con hoja de fotos + mapa de profundidad alineado (Depth Anything o similar), el cuerpo se
+  hace como **relieve cerrado**: rejilla cada 5 px de la silueta de frente; superficie
+  delantera desde el gris del frente y trasera desde el gris de la espalda en el píxel espejo
+  (`CB - (px - CX)`). El generador (`generar_relieve.py`, numpy + scipy) escribe filas
+  compactas `[fila, col0, n, n delante (mm), n detrás (mm)]` y el script monta la malla con
+  bucles (triángulos, y paredes en las aristas de contorno, que son las que solo usa un
+  triángulo). Unos 20 k triángulos, sale muy parecido de frente a la primera.
+- Gris → metros: ajuste lineal contra la silueta del perfil (delante y detrás por separado) y
+  corrección fila a fila con el perfil (mediana + media móvil, límite ±6 cm).
+- La profundidad de la espalda falla en partes delgadas apartadas del cuerpo (la mano con la
+  vara): el gris del píxel espejo es del cuerpo y la mano salía de 40 cm de grueso. Limita el
+  grueso a ~1,25 × el ancho local (máximo de la distancia al borde en una ventana de 31 px).
+- El motor no recorre un dict con `for k in d`: guarda las claves en una lista aparte.
+- Una vara fina no sale bien como relieve (cuchilla a dientes de sierra): hazla tubo por su
+  eje medido en frente (X) y perfil (Y); solo la calavera y plumas como relieve cada 3 px.
+- La mano que agarra la vara: se lleva poco a poco (desde la muñeca) a la Y de la vara.
+- Los bordes del relieve vistos de lado tiran del color estirado de la hoja: algunas rayas.
