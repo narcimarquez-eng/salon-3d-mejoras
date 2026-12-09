@@ -661,3 +661,13 @@ Mira el script más parecido antes de empezar uno nuevo:
   eje medido en frente (X) y perfil (Y); solo la calavera y plumas como relieve cada 3 px.
 - La mano que agarra la vara: se lleva poco a poco (desde la muñeca) a la Y de la vara.
 - Los bordes del relieve vistos de lado tiran del color estirado de la hoja: algunas rayas.
+- Segunda vuelta (rayas y mano):
+  - Las "rayas" de los bordes eran sobre todo **pinchos de geometría**: en el contorno el gris
+    de la profundidad se funde con el negro del fondo y esos nodos salían disparados hacia
+    atrás. Arreglo: tomar la profundidad del borde de los píxeles interiores (media con la
+    máscara erosionada 3 px) y, en una segunda pasada, poner cada nodo de contorno en el
+    plano medio (mediana) de sus vecinos interiores.
+  - Cerrar el relieve en el contorno (grosor casi 0 en los nodos de borde, canto redondeado
+    de 14 px hacia dentro): sin paredes gruesas, que de lado cogían la foto de frente estirada.
+  - Mano que agarra la vara: quitarla del relieve y hacer un puño de verdad (`puno` de
+    `orco_hacha`: palma hacia la muñeca, cuatro dedos rodeando la vara y pulgar encima).
