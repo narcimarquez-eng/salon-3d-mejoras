@@ -968,6 +968,7 @@ function mergeKeyFor(mesh: THREE.Mesh): string | null {
     emissiveIntensity,
     opacity,
     mat.transparent ? 1 : 0,
+    Math.round((mat.alphaTest ?? 0) * 100),
      mat.vertexColors ? 1 : 0,
     hasMap,
     hasNormal,
@@ -981,7 +982,7 @@ function mergeKeyFor(mesh: THREE.Mesh): string | null {
  * Las geometrías se transforman a la escala local de `root`; el resultado queda sin jerarquía.
  * Si una unión falla, las mallas de ese grupo se dejan como estaban.
  */
-function mergeMeshesByMaterial(root: THREE.Object3D): void {
+export function mergeMeshesByMaterial(root: THREE.Object3D): void {
   try {
     root.updateMatrixWorld(true);
     const rootInverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -1042,7 +1043,7 @@ function mergeMeshesByMaterial(root: THREE.Object3D): void {
         list.forEach((mesh) => mesh.removeFromParent());
         const material = list[0].material as THREE.Material;
         const combined = new THREE.Mesh(merged, material);
-        combined.name = `Grupo_${index}_${list.length}piezas`;
+        combined.name = `${material.name || 'Grupo_' + index}_${list.length}piezas`;
         root.add(combined);
         index++;
       } catch (groupErr) {
@@ -1371,6 +1372,12 @@ export async function exportModifiedGlb(
             opacity: Math.round(opacity * 100) / 100,
             vertexColors: keepVertexColors,
           });
+          // Tarjetas recortadas por alpha (hojas, hierba): en el GLB salen con alphaMode MASK y doble cara
+          const alphaTest = Number(pbrMat?.alphaTest ?? 0);
+          if (alphaTest > 0) {
+            cleanMat.alphaTest = Math.round(alphaTest * 100) / 100;
+            cleanMat.side = pbrMat?.side === THREE.FrontSide ? THREE.FrontSide : THREE.DoubleSide;
+          }
 
           if (
             !stripTextures &&

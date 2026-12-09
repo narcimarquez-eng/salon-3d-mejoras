@@ -44,6 +44,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeMeshesByMaterial } from './utils/meshDeformer';
 import {
   Boxes,
   CodeXml,
@@ -441,6 +442,10 @@ nodo.data.materials.append(mat)`);
           const b = modelBox();
           return b.isEmpty() ? null : [b.min.toArray(), b.max.toArray()];
         },
+        worldBox: () => {
+          const b = modelBox();
+          return b.isEmpty() ? null : { min: b.min.toArray(), max: b.max.toArray() };
+        },
         materialOf: (prefix: string) => {
           let info: any = null;
           currentModelGroupRef.current?.traverse((o) => {
@@ -676,8 +681,9 @@ nodo.data.materials.append(mat)`);
             map: orig?.map || null,
             gradientMap: toonRamp,
             wireframe: false,
-            alphaTest: orig?.alphaTest || 0,
-            side: orig?.alphaTest ? orig.side : 0, // 0 = FrontSide
+            alphaTest: orig?.alphaTest ?? 0,
+            vertexColors: Boolean(orig?.vertexColors),
+            side: orig?.alphaTest ? orig.side : 0,
           });
         } else if (shadingMode === 'pbr') {
           mesh.material = mesh.userData.originalMaterial;
@@ -699,7 +705,7 @@ nodo.data.materials.append(mat)`);
         }
 
         let outline = outlineMeshMapRef.current.get(mesh);
-        if (outlineEnabled && (shadingMode === 'cel' || shadingMode === 'pbr')) {
+        if (outlineEnabled && (shadingMode === 'cel' || shadingMode === 'pbr') && !mesh.userData.alphaClip) {
           if (!outline) {
             const outMat = createComicOutlineMaterial(outlineThickness, 0.98);
             outline = new Mesh(mesh.geometry, outMat);
@@ -723,7 +729,8 @@ nodo.data.materials.append(mat)`);
           contornoMotor.visible =
             outlineEnabled &&
             (shadingMode === 'cel' || shadingMode === 'pbr') &&
-            contornoMotor.userData.wantVisible !== false;
+            contornoMotor.userData.wantVisible !== false &&
+            !mesh.userData.alphaClip;
         }
       }
     });
@@ -1405,7 +1412,18 @@ nodo.data.materials.append(mat)`);
     setExportError(null);
     try {
       const targetObj = group.children.length === 1 ? group.children[0] : group;
-      const rawBytes = await exportHumanToGLBBytes(targetObj, currentClipsRef.current);
+      // Escenas sin esqueleto (scripts Python): las piezas que comparten material se unen en una
+      // sola malla (un draw call por material). Se hace sobre una copia; la escena no cambia.
+      let hasSkin = false;
+      targetObj.traverse((o) => {
+        if ((o as SkinnedMesh).isSkinnedMesh) hasSkin = true;
+      });
+      let exportObj: Object3D = targetObj;
+      if (!hasSkin) {
+        exportObj = targetObj.clone(true);
+        mergeMeshesByMaterial(exportObj);
+      }
+      const rawBytes = await exportHumanToGLBBytes(exportObj, currentClipsRef.current);
 
       let finalBytes = rawBytes;
       let fallbackNote: string | undefined;

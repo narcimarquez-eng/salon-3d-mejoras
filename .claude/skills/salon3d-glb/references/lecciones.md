@@ -222,3 +222,119 @@ Mira el script más parecido antes de empezar uno nuevo:
   cada uno (aquí con pendientes distintas: -0,108 y -0,055, la foto tenía perspectiva y
   cizalla) y cortarlas con dos horizontales (suelo y cornisa). Las 4 intersecciones son los
   puntos de la homografía.
+## 8. Vegetación con tarjetas y fotos del usuario (pino pilonero, 2026-11)
+
+- **Recorte por alpha (hojas, hierba, acículas)**: `mat.blend_method = 'CLIP'` y
+  `mat.alpha_threshold = 0.5` con una imagen PNG con transparencia enlazada por
+  `ShaderNodeTexImage`. Antes el motor guardaba `blend_method` sin usarlo; ahora pone
+  `alphaTest`, doble cara, quita el contorno de tinta (dibujaba el rectángulo entero) y el GLB
+  sale con `alphaMode MASK` + `doubleSided`. Ejemplo: `pino/pino_pilonero.py`.
+- **Imágenes propias**: guárdalas en `public/<tema>/` y cárgalas con ruta relativa
+  (`bpy.data.images.load("pino/corteza.jpg")`), que funciona en local y en GitHub Pages.
+- **Fotos del usuario a resolución real**: las subidas llegan a 4096 px aunque se vean
+  reducidas; mide el tamaño con PIL antes de recortar por coordenadas.
+- **Cielo azul a alpha**: `azul = B - (R+G)/2`; cielo ≈ +80, acículas ≈ -100. Alpha =
+  `clip((15 - azul)/25)` y bajar el azul de los bordes (`B = min(B, 0.85·G)`) para que no
+  quede halo. Rellena el color bajo alpha 0 con el verde medio (evita bordes azules al filtrar).
+- **Tubos curvos con UV propias** (tronco y ramas): `from_pydata` con anillos de `lados + 1`
+  vértices (costura duplicada), marco por transporte paralelo, y
+  `mesh.uv_layers.new().data.foreach_set("uv", lista_plana)` en el orden de las caras
+  (4 UV por cuadrilátero). Todas las ramas en una malla = un draw call.
+- **Modelos de 0,08–35 m no se reescalan** y los botones Frente/Perfil tienen la cámara fija
+  para ~3 m: el script de captura usa ahora `window.celshadeViewer.frameModel(margen, dir)`
+  (`?visor-api=1`, de nuevo en `App.tsx`) para encuadrar cualquier tamaño, y acepta
+  `CAMARAS='[{"nombre":..,"pos":[..],"target":[..]}]'` en coordenadas de la escena (Y arriba).
+- El material de imagen sale con metálico 0,2 si no se pone `Metallic` = 0.
+- **Copa que parece "un montón de papeles"**: normales propias hacia fuera del elipsoide de la
+  copa con `mesh.normals_split_custom_set(lista_por_esquina)` (nuevo en el motor: protege las
+  normales de los recálculos de la app y llegan al GLB). Con doble cara la cara trasera se
+  ilumina al revés, así que cada tarjeta lleva sus dos caras modeladas con la misma normal y el
+  material `use_backface_culling = True` (con recorte alpha eso deja una sola cara visible).
+- **Sombra horneada por vértice**: `col = mesh.color_attributes.new(name=..., type='FLOAT_COLOR',
+  domain='CORNER')` y `col.data.foreach_set("color", [r, g, b, a, ...])` (nuevo en el motor;
+  sale como COLOR_0 en el GLB). Interior y panza ~0,35-0,5, fuera 0,9.
+- **Atlas con el fondo de cuadros pintado** (JPG de "transparencia" falsa): alpha por luminancia
+  y saturación (el gris del fondo es claro y sin color), fuera las líneas moradas de la rejilla,
+  componentes conexas para quitar números, y "desmezclar" el gris de los bordes. El atlas venía
+  verde muy oscuro: aclararlo ×1,3 y apagar los reflejos; si no, la copa sale pálida a distancia.
+- **Borde claro alrededor de cada tarjeta a distancia**: el color de relleno bajo alpha 0 se
+  cuela en los mipmaps. Rellénalo con el verde de la pieza oscurecido (×0,55).
+- **El GLB guarda todas las imágenes en PNG RGBA** (8,7 MB el pino). `pino/optimizar_glb.py`
+  las recomprime: opacas a JPEG y las de recorte a PNG con paleta y alpha 0/1 (3,3 MB).
+- Penachos todos hacia arriba = cojín de púas: abrirlos en abanico con más componente lateral
+  y algo de azar en la inclinación.
+- **Palmera** (`palmera/palmera_datilera.py`, 2026-11): cada hoja es una tira a lo largo de un
+  nervio que cae con la gravedad (`s·d0 - caida·s²`), doblada en V (dos mitades con un pliegue
+  de 18–30°) y con la celda del atlas con el tallo abajo y el nervio centrado (centro de masas
+  del recorte). Las hojas se colocan en espiral de 137,5°; jóvenes arriba, viejas abajo.
+  Atlas sobre fondo gris liso: alpha = max(saturación, luminancia sobre el fondo), quedarse con
+  la componente mayor (tras dilatar 3 px para unir foliolos sueltos). 3.768 triángulos, 1,9 MB.
+- `capturar_y_exportar.cjs` acepta `MARGEN=1.15` para el encuadre automático (modelos altos y
+  estrechos salían cortados por arriba con 1,05).
+- **Pinsapo** (`pinsapo/pinsapo.py`, 2026-11): abeto en pisos (verticilos) de 4–6 ramas girados
+  entre sí; el largo de rama sigue un cono algo abombado. Ramitas a lo largo de cada rama: dos
+  casi planas hacia los lados y una que sube de canto (si todas son planas, de lado se ve solo la
+  madera). Ramas oscurecidas con color por vértice en la madera (0,42) y tronco en sombra por
+  encima del primer piso. Rejilla del atlas gris oscura como las acículas: se repinta con los
+  píxeles vecinos en sus posiciones conocidas antes de recortar. 19.216 triángulos, 3,7 MB.
+- **El GLB no unía piezas por material** (pinsapo de Navidad: 264 piezas, una por bola y luz).
+  Los botones "Completo" (barra superior y panel Python) llaman a `handleExportGLB` →
+  `exportHumanToGLBBytes`, que no unía nada; `mergeMeshesByMaterial` no lo llamaba nadie.
+  Ahora `handleExportGLB` une por material una copia de la escena cuando no hay esqueleto
+  (17 piezas). Las mallas unidas se llaman `<material>_<n>piezas`.
+- Bolas de metal puro (`Metallic` 1) salen negras en el visor y en motores sin mapa de entorno:
+  metálico 0,45–0,75 con barniz.
+- **Texto en un cartel**: el motor no tiene `text_add`; se dibuja la imagen con PIL
+  (`pinsapo/generar_cartel.py`) y se pone en un quad con UV delante de la tabla. Ojo con los
+  postes: van detrás de la tabla o tapan las letras.
+- **Liquidámbar** (`liquidambar/liquidambar.py`, 2026-11): ramilletes de pie (3–4 tarjetas
+  cruzadas) en la punta de cada rama y secundaria; desde arriba quedaban huecos porque las
+  tarjetas de pie se ven de canto: una tarjeta tumbada por ramillete y un remate inclinado
+  alrededor de la cima. Color por altura (rojos arriba, naranjas y amarillos abajo).
+  Bordes blanquecinos de las hojas (mezcla con el fondo claro): sustituir 2 px del borde por el
+  color medio de alrededor. 9.232 triángulos, 1,9 MB.
+- Al insertar código buscando un texto, comprueba que no aparece antes en la cabecera: un bloque
+  acabó en los comentarios del principio y el script falló en la línea 16.
+- **Motas blancas/rosas dentro del follaje** (liquidámbar): en los huecos pequeños entre hojas el
+  fondo claro se mezclaba con el rojo y quedaba un rosa claro con mucha saturación, que contaba
+  como hoja. Con el atlas sobre **magenta** (sin rejilla): alpha = (130 − (min(R,B) − G)) / 80, y
+  fuera el rosa claro (B − G > 18 y luminancia > 115; ninguna hoja ni corteza lo cumple). No
+  "restes" el fondo en los bordes (con el JPEG da tonos claros): los píxeles no macizos toman el
+  color de la hoja maciza vecina, y lo transparente el color medio de alrededor, antes de reducir.
+  Dos versiones del atlas (verde y magenta) no sirven para "triangulation matting" si no coinciden
+  píxel a píxel (estas, generadas aparte, difieren ~30 niveles en la corteza).
+- **Flores en el trigo**: atlas "flores" generado con `PraderaAtlasLib.crearAtlasCanvas` de Creador-de-mundos (Playwright → `escena_liquidambar/flores.png`). Las cabezas del atlas son pequeñas y de lejos desaparecen: motas del color de la flor dominante en el suelo del campo (mismo ruido en JS y GLSL) para que se lea florido.
+- **Escena HTML con vuelo de dron** (`escena_liquidambar/`, 2026-11): plantilla three.js + GLB y
+  texturas en base64 (`construir.py`) para que se abra con doble clic. Cielo, nubes FBM, sombras de
+  nubes en el suelo y el filtro "Zelda" copiados de Creador-de-mundos-Rpg (`visor-mundo.html`,
+  `js/terreno.js`, `js/pradera-atlas.js`), inyectados con `onBeforeCompile`. Tarjetas de doble cara
+  en three.js: anular el volteo de la normal en la cara trasera (`normal = normalize(vNormal)`) o la
+  mitad de las matas salen negras. Para atravesar la copa, buscar la recta por dentro (a menos de
+  2,5 m del tronco) más alejada de la madera; una búsqueda libre acaba rodeando el árbol.
+  Para probar sin red: Playwright con `page.route` sirviendo three desde `node_modules`.
+- **Eucalipto** (`eucalipto/eucalipto.py`, 2026-11): tiras de corteza del atlas (celdas 10-11) como tarjetas colgando pegadas al tronco, con la normal hacia fuera del tronco (parámetro `nfija` de `tarjeta`), en el paso de corteza rugosa a lisa: tapan el borde del manguito. dos cortezas = dos mallas; tras crear la
+  primera se vacían las listas globales (`M_VERTS = []`...) y `tubo` sigue llenando las nuevas (el
+  motor lo admite). La base rugosa es un "manguito" algo más ancho que el fuste (si no, el fuste
+  asoma entre la corteza). Corteza en tiras verticales: el fundido normal deja un corte horizontal
+  al repetir; mezclarla con ella misma desplazada media altura (peso sin² que es 0 en el borde).
+  Las vistas propias (`CAMARAS`) van en metros cuando el modelo mide 0,08–35 m (no se reescala).
+- **Eucalipto gigante a escala de una foto** (2026-11): la persona al pie da la escala (≈1,7 m →
+  árbol de 40 m, tronco de 3 m). Con más de 35 m la app reescala el modelo y las vistas en metros
+  (`CAMARAS`) dejan de valer: usa `RELATIVAS` (fracciones de la caja del modelo) en el script de
+  captura. Copa frondosa sin que parezca un bloque: mechones repartidos por la capa exterior de la
+  cúpula (espiral de Fibonacci) y huecos donde una suma de senos es baja; tarjetas de ramas de
+  pie más pequeñas (si no, hojas de 60 cm y parece una encina). En Python del motor no uses
+  `largo` como variable: tapa la función `largo()` de los ayudantes.
+- `pino/optimizar_glb.py` también une vértices repetidos con índices (el exportador deja cada
+  triángulo con sus 3 vértices): eucalipto 135.504 → 92.552 vértices, 7,0 → 5,5 MB.
+
+## Piña verde de pino piñonero (pina/pina_verde.py)
+- Escamas en relieve (rombo con pirámide redondeada) colocadas en la espiral del ángulo áureo; las
+  esquinas de cada rombo son la media de la escama y sus vecinos en la espiral (5/8/13/21 escamas
+  más allá, se eligen los dos más cercanos). Cerca de los polos la espiral se deforma: allí se
+  ponen tapas con la roseta de la vista de arriba de la foto.
+- Texturas recortando escamas sueltas de la propia foto: el rombo de la escama ocupa la celda con
+  sus esquinas en el centro de cada lado; UV de la rejilla (p, q) -> (0.5 + 0.5(p - q), 0.5(p + q)).
+- **El operador `**` del motor dio NaN** (`(a - b) ** 2 + c ** 2` dentro de `math.sqrt`): todas las
+  escamas salieron en (0,0,0) sin ningún error. Usa `x * x` o `math.pow`. Para encontrar fallos así:
+  ejecutar el script en CPython con `sys.modules['bpy'] = MagicMock()` y comparar con el GLB exportado.
