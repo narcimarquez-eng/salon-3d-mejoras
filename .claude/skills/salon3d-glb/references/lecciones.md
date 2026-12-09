@@ -146,3 +146,9 @@ Mira el script más parecido antes de empezar uno nuevo:
   Ahora se comparte por URL.
 - El exportador guarda PNG de 32 bits: `scripts/aligerar_glb.py` la pasa a paleta de 256 colores
   conservando el alfa (1.030 KB -> 320 KB).
+- v4 (lo que pidió el usuario y funciona mucho mejor): montar el árbol POR NIVELES con piezas de sus
+  láminas: tronco en Y con raíz (3 planos cruzados), ramas madre y ramillas (2 planos cruzados a lo
+  largo de cada rama), matojos grandes en las puntas de las ramas, capa interior, matojos medianos y
+  ramitas pequeñas por fuera con el tallo hacia dentro. Ya no hace falta tubo 3D ni franja de
+  corteza: un solo material con recorte. 852 triángulos, ~0,4 MB. Si hay láminas con troncos y
+  ramas, úsalas para la estructura antes que inventar la base con primitivas.
