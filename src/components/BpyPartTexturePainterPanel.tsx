@@ -27,6 +27,7 @@ import {
   listAllColorMapTextures,
   searchPolyHavenTextures,
 } from '../utils/textureLibrary';
+import { withBase } from '../utils/baseUrl';
 
 const POLYHAVEN_CATEGORIES: { id: string; label: string }[] = [
   { id: 'all', label: 'Populares' },
@@ -310,7 +311,7 @@ export default function BpyPartTexturePainterPanel({
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       }
     };
-    img.src = activeCatalogItem.url;
+    img.src = withBase(activeCatalogItem.url);
   }, [textureSourceTab, activeCatalogItem, activeSubTile]);
 
   // Efecto para resaltar visualmente en el visor 3D las piezas marcadas cuando highlightSelectedIn3D está activo

@@ -3,7 +3,7 @@ name: Desplegar en GitHub Pages
 on:
   push:
     branches:
-      - claude/wizardly-thompson-ixy39w
+      - main
   workflow_dispatch:
 
 permissions:

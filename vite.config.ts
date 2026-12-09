@@ -10,6 +10,8 @@ const currentDir =
     : path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  // En GitHub Pages la web está en https://<usuario>.github.io/salon-3d-mejoras/
+  base: process.env.GITHUB_ACTIONS === 'true' ? '/salon-3d-mejoras/' : '/',
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

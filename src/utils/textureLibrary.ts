@@ -8,6 +8,7 @@ import {
   getTexturePresetInfo,
   resolveTexturePatternId,
 } from './proceduralTextures';
+import { withBase } from './baseUrl';
 
 export interface ColorMapSet {
   color: Texture | null;
@@ -646,7 +647,7 @@ function createSubTileCanvasTexture(
       loadedImageElements.set(parentUrl, img);
       drawFromImg(img);
     };
-    img.src = parentUrl;
+    img.src = withBase(parentUrl);
   }
 
   return canvasTex;
@@ -982,7 +983,7 @@ export async function preloadColorMapImages(script?: string): Promise<void> {
           resolve();
         };
         img.onerror = () => resolve();
-        img.src = item.url;
+        img.src = withBase(item.url);
       })
   );
   await Promise.all(promises);

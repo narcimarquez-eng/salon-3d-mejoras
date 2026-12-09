@@ -1,6 +1,9 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { installBaseUrlModifier } from './utils/baseUrl';
+
+installBaseUrlModifier();
 
 // Limpieza defensiva inmediata: NUNCA permitir propiedades accessor/value como 'get' o 'value' en Object.prototype
 // para evitar que Object.defineProperty en ReactElement lance TypeError en descriptores.

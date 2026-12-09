@@ -7,6 +7,7 @@ import {
   listAllColorMapTextures,
   removeUserTexture,
 } from '../utils/textureLibrary';
+import { withBase } from '../utils/baseUrl';
 
 interface MyTexturesPanelProps {
   /** Id de la textura aplicada ahora al modelo, o null */
@@ -297,7 +298,7 @@ bpy.ops.uv.project_mosaic(object=obj, cols=6, rows=3, col=2, row=2)
             >
               <div className="flex items-start gap-2.5">
                 <img
-                  src={info.url}
+                  src={withBase(info.url)}
                   alt={info.name}
                   className="w-14 h-14 rounded object-cover border border-slate-700 flex-shrink-0 bg-slate-900"
                 />
