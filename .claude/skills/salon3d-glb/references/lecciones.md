@@ -550,3 +550,20 @@ Mira el script más parecido antes de empezar uno nuevo:
   hacia el cuello. Para aplastar una pieza así, hazlo en los vértices. Las orejas buenas
   son un cono elíptico propio (`oreja()`), medido en el perfil (oreja cercana) y en el frente,
   con el frente hundido en cuenco y la punta redondeada.
+
+## Oso de las espinas (`oso/oso.py`, script con fotos)
+
+- Misma receta que el lobo (perfil + cenital + frente/espalda, piezas aparte para hocico,
+  mandíbula, boca y colmillos), más pinchos de hueso (`pincho()`: tubo curvado con la base
+  hundida en la piel; `borde_x()` da la x de la superficie del tronco a una altura para
+  apoyarlos) y garras.
+- **Mide las patas y el tronco sobre la máscara de la silueta, no a ojo en la rejilla.** En una
+  rejilla a 2x leí las patas de delante 50 px corridas; tocaban el fondo de la foto y salían
+  con rombos grises (el color estirado de `preparar_hoja_fotos.py`). Un bucle por filas que
+  imprime los tramos de la máscara (`(765 - suma RGB) > 150`) da los bordes exactos.
+- Cenital con las patas abiertas como alfombra: solo vale para el ancho del cuerpo y la cabeza.
+- De frente el oso es más ancho que en la cenital (1,3x en el tronco, igual en la cabeza): el
+  tronco se ensancha con `kx(px)` y la cenital se proyecta con la misma escala (`KX_CEN`); si
+  no, los bordes del lomo cogen el fondo.
+- El motor no acepta `-x ** y` (menos delante de una potencia): usa `0.0 - math.pow(x, y)`.
+- 13.172 triángulos, 0,62 MB quieto; 1,12 MB animado con las 11 animaciones de cuadrúpedo.
