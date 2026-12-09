@@ -101,11 +101,6 @@ const URL = process.env.URL || 'http://127.0.0.1:5173/?visor-api=1';
     await page.waitForTimeout(2500);
     await page.screenshot({ path: `${prefijo}_${archivo}.png` });
   };
-  await page.locator('button[title="Restablecer Cámara"]').first().dispatchEvent('click', undefined, { timeout: 5000 }).catch(() => {});
-  await vistaBoton('overview', null);
-  await vistaBoton('front', 'Vista Frente');
-  await vistaBoton('side', 'Vista Perfil');
-  await vistaBoton('back', 'Vista Espalda');
   const api = await page.evaluate(() => Boolean(window.celshadeViewer));
   if (api) {
     // Con ?visor-api=1 se encuadra el modelo entero (sirve para modelos grandes, que la cámara
