@@ -230,24 +230,27 @@ m_metal = material("OR_Metal", (0.30, 0.30, 0.31, 1.0), 0.45, 0.6)
 # ==========================================
 # 2. CABEZA, OREJAS Y CUELLO: [fila, medio ancho (frente), medio fondo (perfil), centro en el perfil]
 # ==========================================
-CABEZA = [[47, 10, 14, 1280], [55, 26, 34, 1284], [70, 36, 47, 1288], [90, 41, 53, 1290],
-          [110, 40, 52, 1292], [125, 36, 47, 1294], [138, 24, 34, 1292]]
+# Medido fila a fila en la silueta (sin orejas): la cara tiene de 21 a 31 px de medio ancho
+CABEZA = [[47, 8, 12, 1296], [54, 17, 22, 1297], [62, 24, 31, 1296], [72, 27, 36, 1296],
+          [84, 29, 38, 1297], [96, 30, 37, 1299], [108, 31, 36, 1302], [120, 31, 32, 1306],
+          [132, 28, 27, 1310], [143, 19, 17, 1310]]
 pts = []
 rad = []
 apl = []
 for t in CABEZA:
-    pts.append(q(CX - 3, t[3], t[0]))
+    pts.append(q(257, t[3], t[0]))
     rad.append(t[2] * E)
     apl.append(t[1] / t[2])
 tubo("OR_Cabeza", pts, rad, m_cuerpo, n=20, aplastar=apl)
+# Orejas: del borde de la cara (columna 231 / 285, fila 96) a la punta (219 / 297, fila 79)
 for lado in [-1, 1]:
-    tubo("OR_Oreja_" + str(lado), [q(CX - 3 + lado * 36, 1268, 90), q(CX - 3 + lado * 46, 1262, 82), q(CX - 3 + lado * 54, 1255, 72)],
-         [0.03, 0.02, 0.003], m_cuerpo, n=8, aplastar=0.5)
+    tubo("OR_Oreja_" + str(lado), [q(257 + lado * 26, 1270, 97), q(257 + lado * 33, 1267, 88), q(257 + lado * 40, 1263, 78)],
+         [0.028, 0.018, 0.003], m_cuerpo, n=8, aplastar=0.45)
 
 # ==========================================
 # 3. TRONCO Y FALDA
 # ==========================================
-TRONCO = [[112, 34, 30, 1276], [130, 58, 46, 1276], [150, 80, 58, 1276], [180, 82, 62, 1280],
+TRONCO = [[112, 30, 28, 1282], [130, 58, 46, 1278], [150, 80, 58, 1276], [180, 82, 62, 1280],
           [220, 76, 64, 1282], [260, 70, 62, 1278], [300, 77, 62, 1272], [330, 92, 66, 1272],
           [370, 98, 68, 1272], [410, 98, 66, 1272], [432, 90, 58, 1272]]
 pts = []
@@ -268,17 +271,50 @@ tubo("OR_Pincho_Hombro", [q(165, 1262, 132), q(158, 1262, 118), q(150, 1262, 104
 # ==========================================
 # 4. BRAZOS, PUÑOS, PIERNAS Y BOTAS
 # ==========================================
+# Brazos medidos en el frente a 4x: el derecho baja en diagonal hacia fuera hasta el puño
+# del hacha (118, 365); el izquierdo baja recto hasta el asa del escudo (370, 362).
+BRAZO_D = [[160, 170], [155, 215], [145, 262], [132, 300], [121, 336]]
+BRAZO_I = [[355, 170], [362, 215], [362, 262], [365, 300], [367, 336]]
 for lado in [-1, 1]:
+    b = BRAZO_I
     if lado < 0:
-        hom, cod, mun, pun = 178, 158, 160, 168
-    else:
-        hom, cod, mun, pun = 342, 364, 362, 372
-    brazo = [q(hom, 1258, 165), q((hom + cod) / 2, 1258, 215), q(cod, 1262, 265), q((cod + mun) / 2, 1268, 292), q(mun, 1274, 322)]
-    tubo("OR_Brazo_" + str(lado), brazo, [0.11, 0.1, 0.095, 0.115, 0.105], m_cuerpo, n=16)
-    esfera("OR_Puno_" + str(lado), q(pun, 1276, 352), 1.0, m_cuerpo, escala=(0.075, 0.085, 0.085), segmentos=12, anillos=8)
+        b = BRAZO_D
+    brazo = [q(b[0][0], 1258, b[0][1]), q(b[1][0], 1258, b[1][1]), q(b[2][0], 1262, b[2][1]),
+             q(b[3][0], 1268, b[3][1]), q(b[4][0], 1272, b[4][1])]
+    tubo("OR_Brazo_" + str(lado), brazo, [0.105, 0.095, 0.09, 0.11, 0.085], m_cuerpo, n=16)
 
-# Pinchos del brazal derecho (frente: puntas hacia fuera en la columna 112-120)
-PINCHOS = [[150, 270, 135, 262], [128, 300, 113, 296], [126, 320, 111, 318], [128, 340, 114, 342]]
+def puno(pref, centro, eje, palma, mat, r_mango=0.032):
+    # Puño cerrado alrededor de un mango: palma detrás, cuatro dedos que lo rodean por delante
+    # y el pulgar cruzado por encima. eje = dirección del mango; palma = hacia dónde queda la palma.
+    a = unit(eje)
+    u = unit(restar(palma, por(a, palma[0] * a[0] + palma[1] * a[1] + palma[2] * a[2])))
+    v = cruz(a, u)
+    esfera(pref + "_Palma", sumar(centro, por(u, r_mango + 0.028)), 1.0, mat, escala=(0.05, 0.05, 0.05), segmentos=12, anillos=8)
+    rd = 0.021
+    R = r_mango + rd * 0.8
+    for d in range(4):
+        t = (d - 1.5) * 0.043
+        pts = []
+        for k in range(6):
+            ang = math.radians(-20 + k * 48)
+            dirr = sumar(por(u, math.cos(ang)), por(v, math.sin(ang)))
+            pts.append(sumar(centro, sumar(por(a, t), por(dirr, R))))
+        tubo(pref + "_Dedo_" + str(d), pts, [0.024, rd, rd, rd, rd * 0.95, rd * 0.8], mat, n=8)
+    pts = []
+    for k in range(4):
+        ang = math.radians(-60 - k * 40)
+        dirr = sumar(por(u, math.cos(ang)), por(v, math.sin(ang)))
+        pts.append(sumar(centro, sumar(por(a, -0.075 + k * 0.012), por(dirr, R * 1.05))))
+    tubo(pref + "_Pulgar", pts, [0.024, 0.022, 0.02, 0.016], mat, n=8)
+
+# Puño derecho alrededor del mango del hacha (el mango va de (156, 340) a (40, 424))
+EJE_HACHA = restar(q(40, 1276, 424), q(156, 1276, 340))
+puno("OR_Mano_-1", q(118, 1276, 366), EJE_HACHA, [0.4, 1.0, 0.3], m_cuerpo)
+# Puño izquierdo en el asa del escudo, detrás del disco (asa horizontal en el plano del escudo)
+puno("OR_Mano_1", q(370, 1274, 362), [math.sin(math.radians(28)), math.cos(math.radians(28)), 0.0], [-1.0, 0.0, 0.3], m_cuerpo)
+
+# Pinchos del brazal derecho (frente: puntas hacia fuera en la columna 85-90)
+PINCHOS = [[108, 276, 89, 276], [101, 299, 86, 300], [97, 322, 84, 323]]
 for i in range(len(PINCHOS)):
     c = PINCHOS[i]
     tubo("OR_Pincho_Brazal_" + str(i), [q(c[0], 1268, c[1]), q((c[0] + c[2]) / 2, 1268, (c[1] + c[3]) / 2), q(c[2], 1268, c[3])],

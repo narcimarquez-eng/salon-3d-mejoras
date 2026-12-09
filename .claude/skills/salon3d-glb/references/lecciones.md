@@ -633,3 +633,11 @@ Mira el script más parecido antes de empezar uno nuevo:
 - "OR_Hacha" y "OR_Escudo" se reconocen como armas al animar como humanoide: van rígidos con
   su mano. Animar como humanoide tarda más de 5 minutos con la captura: lánzalo en segundo
   plano con un tiempo largo.
+- Segunda vuelta (el usuario: "las manos salieron mal y la cabeza es muy ancha"):
+  - La cabeza se había puesto a ojo con 36-41 px de medio ancho; medida fila a fila en la
+    silueta del frente (sin orejas) son 21-31 px. **Mide siempre la cabeza en la máscara.**
+  - Las manos eran bolas y el mango del hacha pasaba por fuera del puño. Ahora `puno()` hace
+    una palma y cuatro dedos que rodean el mango (arcos alrededor de su eje) y el pulgar
+    cruzado, y el brazo baja en diagonal hasta el puño medido a 4x (118, 365).
+  - El motor no admite diccionarios con claves negativas (`{-1: ...}`): falla con
+    "Unexpected token '-'". Usa variables o listas.
