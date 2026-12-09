@@ -221,5 +221,10 @@ humano cerrado con profundidad por partes, le busca la cara, le pone botas, un e
   (`mat.color_map_views`). Ejemplos: `tiburon_patas/`, `monstruo_cuadrupedo/`, `pony/`.
 - `scripts/optimizar_juego_draco.mjs` — junta por material, pasa PNG a JPEG de 512 px y, con un
   tercer argumento `1`, comprime con Draco (personajes y criaturas hechos desde hojas de vistas).
+- `scripts/aligerar_animado.mjs` — reduce triángulos de un .glb animado (del panel en Completo) sin
+  bajar la textura; con `draco`, también lo comprime. Ejemplo: `lobo/panel/`.
+- `scripts/panel_cuadrupedo.cjs` — hoja de vistas al panel en modo Cuadrúpedo, 5 capturas y .glb;
+  `scripts/ver_glb_animado.cjs` — fotogramas de las animaciones de un .glb.
+- `capturar_y_exportar.cjs` con `ANIMAR=cuadrupedo` exporta el modelo del script ya animado.
 - `scripts/atlas_vistas.py` — junta solo las vistas usadas en una textura pequeña (1024 px,
   ~120 KB) para modelos de juego. Ejemplo: `lobo_acorazado/`.

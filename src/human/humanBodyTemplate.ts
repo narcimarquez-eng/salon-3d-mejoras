@@ -725,7 +725,8 @@ function sideProfileContoursByRow(
   bottom: number,
   sideLayer?: { offset: Float32Array; soft: Uint8Array } | null,
   excludeWingCloth = false,
-  sideTransform?: PhotoTransform | null
+  sideTransform?: PhotoTransform | null,
+  horizontalCreature = false
 ): SideProfileContours | null {
   const minX = new Int32Array(w).fill(-1);
   const maxX = new Int32Array(w).fill(-1);
@@ -870,6 +871,35 @@ function sideProfileContoursByRow(
         const diff = (groundMid - ankleMid) / Math.max(1, Hs * 0.05);
         rightScore += diff * 2.5;
       }
+    }
+  }
+
+  // En una criatura horizontal (cuadrúpedo con vista cenital o botón Cuadrúpedo) las reglas de
+  // arriba son de persona: toman lo que sobresale por arriba como la espalda, y en un lobo o un
+  // caballo eso es la cabeza (salía la cara de la foto de frente pegada en la grupa). Aquí el
+  // frente es el lado de la cabeza: el de las filas más altas de la silueta (orejas, cráneo).
+  if (horizontalCreature) {
+    const yA = sTop;
+    const yB = Math.round(sTop + Hs * 0.15);
+    let topSum = 0;
+    let topCnt = 0;
+    let allSum = 0;
+    let allCnt = 0;
+    for (let y = sTop; y <= sBot; y++) {
+      if (minX[y] < 0) continue;
+      for (let x = minX[y]; x <= maxX[y]; x++) {
+        if (sideMask[y * w + x] !== 1) continue;
+        allSum += x;
+        allCnt++;
+        if (y >= yA && y <= yB) {
+          topSum += x;
+          topCnt++;
+        }
+      }
+    }
+    if (topCnt >= 6 && allCnt > 0) {
+      const d = topSum / topCnt - allSum / allCnt;
+      if (Math.abs(d) > Hs * 0.04) rightScore = d;
     }
   }
 
@@ -3337,6 +3367,8 @@ function buildProfileDriven3DMoldGeometry(
   const relSideTf = computeRelativePhotoTransform(options.photoTransforms?.front, rawPrimarySideTf);
   const relSideLeftTf = computeRelativePhotoTransform(options.photoTransforms?.front, rawLeftSideTf);
 
+  // Criatura horizontal: pedida como Cuadrúpedo o con vista cenital (solo se da a los bichos horizontales)
+  const horizontalCreatureSide = options.rigKind === 'creature' || Boolean(inputs.topMask);
   const sideContours = sideProfileContoursByRow(
     sMaskPrimary,
     w,
@@ -3344,7 +3376,8 @@ function buildProfileDriven3DMoldGeometry(
     fBot,
     sLayerPrimary,
     false,
-    relSideTf
+    relSideTf,
+    horizontalCreatureSide
   );
   const facingRight = sideContours ? sideContours.facingRight : true;
   const sTop = sideContours ? sideContours.sTop : fTop;
@@ -3359,7 +3392,8 @@ function buildProfileDriven3DMoldGeometry(
     fBot,
     sLayerLeft,
     false,
-    relSideLeftTf
+    relSideLeftTf,
+    horizontalCreatureSide
   );
   const facingRightLeft = sideContoursLeft ? sideContoursLeft.facingRight : !facingRight;
   const sTopLeft = sideContoursLeft ? sideContoursLeft.sTop : sTop;

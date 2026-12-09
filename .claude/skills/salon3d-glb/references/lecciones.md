@@ -509,3 +509,26 @@ Mira el script más parecido antes de empezar uno nuevo:
 - La exportación "Juego" quita las piezas que se llaman "Suelo": el suelo de un patio debe
   llamarse de otra forma (`CP_Empedrado`).
 - `scripts/optimizar_juego_draco.mjs` hace la limpieza final (juntar por material, JPEG, Draco opcional).
+
+## Lobo gris (las dos maneras: script con fotos y panel de cuadrúpedo)
+
+- Script (`lobo/lobo.py`): cuerpo de una pieza con perfil arriba/abajo y medio ancho de la
+  cenital (cenital a 0,95 de la escala del perfil), orejas, cola y patas en tubo. Los dos
+  perfiles de la hoja eran la misma foto en espejo: basta una vista "x" con lado 0.
+- Dientes claros en la costura del lomo (perfil/cenital): es el pelo ralo del borde de la foto,
+  con el blanco del fondo entre pelos. Quitar más borde (`quitar_borde=7`) emborrona hocico y
+  patas. Lo que funciona: el cuerpo 6 px por dentro de la silueta (`MARGEN_PX`), así la costura
+  cae en pelo tupido.
+- El exportador pasaba toda foto a PNG (el atlas JPG de 145 KB salía en 1 MB): `exportHuman.ts`
+  ahora conserva `userData.mimeType` al copiar la textura. Lobo: 0,34 MB quieto, 0,73 animado.
+- `capturar_y_exportar.cjs` con `ANIMAR=cuadrupedo` pone esqueleto y 11 animaciones y baja el
+  .glb con "Bajar GLB" (tras animar, la app cambia de pestaña).
+- Panel: la cara de la foto de frente salía pegada en la grupa. `sideProfileContoursByRow`
+  decidía hacia dónde mira el perfil con reglas de persona (lo que sobresale arriba = espalda);
+  en un cuadrúpedo es la cabeza. Con Cuadrúpedo o vista cenital ahora el frente es el lado de
+  las filas más altas de la silueta. Platero sale igual que antes.
+- Panel: 125.000 triángulos y 7 MB en Completo; High/Medium/Low bajan la textura y queda
+  borroso. `scripts/aligerar_animado.mjs entrada.glb salida.glb 0.2 [draco]` reduce triángulos
+  conservando la foto, el esqueleto y las animaciones (1,26 MB; 0,36 MB con Draco).
+- En el visor, `frameModel(m, dir)` usa ejes de three.js (Y arriba): lado [1,0.2,0],
+  frente del panel [0,0.15,1].

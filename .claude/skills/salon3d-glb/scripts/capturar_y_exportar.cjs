@@ -4,6 +4,7 @@
 //   node capturar_y_exportar.cjs <script.py> <prefijo_salida> [<salida.glb>]
 //
 // Necesita el servidor de desarrollo en http://127.0.0.1:5173 (o la variable URL).
+// ANIMAR=cuadrupedo (o humanoide) pone esqueleto y animaciones antes de exportar.
 // Guarda <prefijo>_overview.png (3/4), _front.png (desde -Y del script), _side.png (desde +X) y _top.png.
 //
 // Vistas propias en metros del script (opcional):
@@ -160,11 +161,27 @@ const URL = process.env.URL || 'http://127.0.0.1:5173/?visor-api=1';
     }
   }
 
+  // ANIMAR=cuadrupedo|humanoide: pulsa "Animar" (esqueleto y animaciones automáticos) antes de exportar
+  if (process.env.ANIMAR) {
+    const id = process.env.ANIMAR === 'humanoide' ? 'animar-humanoide-py' : 'animar-cuadrupedo-py';
+    await page.getByTestId(id).first().dispatchEvent('click');
+    await page.waitForTimeout(3000);
+    await page.waitForFunction((t) => { const b = document.querySelector(`[data-testid="${t}"]`); return b && !b.disabled && !/\.\.\./.test(b.textContent || ''); }, id, { timeout: 300000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    const info = ((await page.locator('body').innerText()).match(/Animado: [^\n]*/) || [''])[0];
+    console.log('Animar:', info.slice(0, 220));
+  }
+
   // Exportar el GLB en modo Completo
   if (glbOut) {
     // Botón "Completo" del panel de exportación (bajar escena actual en .GLB)
     const descarga = page.waitForEvent('download', { timeout: 300000 });
-    await page.getByRole('button', { name: process.env.CALIDAD || 'Completo', exact: true }).first().dispatchEvent('click');
+    if (process.env.ANIMAR) {
+      // Tras animar, la app pasa a otra pestaña: se baja con el botón "Bajar GLB" de la barra superior
+      await page.locator('button[title^="Exportar modelo actual a archivo .GLB"]').first().dispatchEvent('click');
+    } else {
+      await page.getByRole('button', { name: process.env.CALIDAD || 'Completo', exact: true }).first().dispatchEvent('click');
+    }
     await (await descarga).saveAs(glbOut);
     console.log(`GLB guardado en ${glbOut}`);
   }

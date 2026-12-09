@@ -39,6 +39,8 @@ function copyTextureMetadata(src: THREE.Texture, dst: THREE.Texture): void {
   dst.rotation = src.rotation;
   dst.channel = src.channel;
   dst.flipY = src.flipY;
+  // Conserva el formato pedido (p. ej. una foto JPG se guarda como JPEG y no como PNG)
+  if (src.userData?.mimeType) dst.userData.mimeType = src.userData.mimeType;
   dst.needsUpdate = true;
 }
 
