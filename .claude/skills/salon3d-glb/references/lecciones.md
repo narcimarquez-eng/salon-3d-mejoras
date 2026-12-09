@@ -613,3 +613,23 @@ Mira el script más parecido antes de empezar uno nuevo:
   esos nombres a las piezas.
 - Las rayas de la piel, vistas muy de lado donde cambia la proyección, pueden parecer
   dientes; si no son blancas, son la propia textura estirada.
+
+## Orco del hacha (`orco_hacha/`)
+
+- Humanoide con la receta del orco chamán: cabeza y tronco como tubos con [fila, medio ancho
+  del frente, medio fondo del perfil, centro en el perfil], brazos, puños, piernas con botas y
+  la piel del frente, el perfil y la espalda. 4.900 triángulos, 0,37 MB.
+- La hoja tenía dos perfiles distintos (uno tapado por el escudo, otro por el brazo y el
+  hacha en horizontal). La postura sale del frente y la espalda; el perfil menos tapado se usa
+  con peso 0,5 en el tronco, y el otro perfil solo para la cara del escudo.
+- **Escudo redondo girado**: superficie de revolución [radio, altura] (umbo, tablas, aro)
+  sobre un plano con normal (cos 28°, -sin 28°, 0), que es lo que mide la elipse del frente.
+  La cara se proyecta con una vista "x" cuyos rangos llevan el círculo de la foto al disco
+  (en horizontal, el radio por cos 28°).
+- **El antebrazo atravesaba el escudo** y en el centro salía la piel verde y el puño: aparta
+  el escudo del brazo (aquí 0,09 m hacia fuera) hasta que el brazo quede detrás del dorso.
+- Hacha: mango como tubo y hoja como `aleta3d` con su contorno medido en el frente a 4x,
+  con la vista de frente para las dos caras (lado 0).
+- "OR_Hacha" y "OR_Escudo" se reconocen como armas al animar como humanoide: van rígidos con
+  su mano. Animar como humanoide tarda más de 5 minutos con la captura: lánzalo en segundo
+  plano con un tiempo largo.
