@@ -567,3 +567,17 @@ Mira el script más parecido antes de empezar uno nuevo:
   no, los bordes del lomo cogen el fondo.
 - El motor no acepta `-x ** y` (menos delante de una potencia): usa `0.0 - math.pow(x, y)`.
 - 13.172 triángulos, 0,62 MB quieto; 1,12 MB animado con las 11 animaciones de cuadrúpedo.
+
+## Carnero de las espinas (`carnero/carnero.py`, script con fotos)
+
+- Misma receta que el oso. Lo nuevo son los **cuernos en espiral**: centro de la espiral en el
+  perfil, radio en cada ángulo (`ESPIRAL`), grosor a lo largo (`GROSOR`), anillos con
+  `sin(u·2π·24)` para las estrías y la x abriéndose hacia fuera (`0,06 + 0,30·(1-(1-u)²)`).
+- **Mide la espiral en una ampliación a 4x**: la primera vez la centré a ojo en la rejilla a 2x
+  y el aro salía grande, con el cuerno fuera de la foto (manchas claras del fondo estirado).
+- Textura de los cuernos: **solo la vista de perfil**. Como la espiral está medida ahí, toda la
+  superficie cae sobre el cuerno de la foto; con frente y cenital salían rayas, porque en esas
+  fotos el cuerno está en otro sitio.
+- Las dos patas traseras están en sitios distintos del perfil (una adelantada y otra
+  atrasada): cada lado se pone en la suya y la proyección del perfil acierta en las dos.
+- 15.836 triángulos, 0,71 MB quieto; 1,25 MB animado con las 11 animaciones de cuadrúpedo.
