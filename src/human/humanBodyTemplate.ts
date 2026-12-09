@@ -5094,15 +5094,21 @@ function buildProfileDriven3DMoldGeometry(
     // despedaza al animal. `looksLikeQuadruped` lo decide con la malla ya hecha.
     const kindOption = options.rigKind ?? 'auto';
     // El panel reenvía el esqueleto de la construcción anterior como `customRig` en cada
-    // reconstrucción. Solo vale como esqueleto humanoide si lo es (tiene pies): uno de
+    // reconstrucción. Solo vale si es humanoide completo y no se ha pedido Cuadrúpedo: uno de
     // cuadrúpedo metido por el camino humanoide dejaba la malla sin pies y las animaciones
-    // humanas fallaban ("reading 'tail'"). Y si se pide Cuadrúpedo, manda la elección.
-    const customIsHumanoid = Boolean(options.customRig?.bones.some((b) => b.name === 'RightFoot'));
-    const customHumanRig = customIsHumanoid ? options.customRig : null;
-    const customWasCreature = Boolean(options.customRig) && !customIsHumanoid;
+    // humanas fallaban ("reading 'tail'"), y uno humano viejo anulaba el botón Cuadrúpedo.
+    // Si el anterior era de criatura y se pide Auto, se sigue con criatura.
+    const custom = options.customRig;
+    const customIsHumanoid = Boolean(
+      custom &&
+        ['Hips', 'Head', 'RightFoot', 'LeftFoot'].every((n) => custom.bones.some((b) => b.name === n))
+    );
+    const usableCustomRig = customIsHumanoid && kindOption !== 'creature' ? custom : null;
+    const customWasCreature = Boolean(custom) && !customIsHumanoid;
     const useCreature =
-      kindOption === 'creature' ||
-      (kindOption === 'auto' && !customHumanRig && (customWasCreature || looksLikeQuadruped(P)));
+      !usableCustomRig &&
+      (kindOption === 'creature' ||
+        (kindOption === 'auto' && (customWasCreature || looksLikeQuadruped(P))));
 
     if (useCreature) {
       const built = computeCreatureRig(P);
@@ -5115,9 +5121,9 @@ function buildProfileDriven3DMoldGeometry(
       geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skin.index, 4));
       geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skin.weight, 4));
     } else {
-      rig = customHumanRig
+      rig = usableCustomRig
         ? {
-            bones: customHumanRig.bones.map((b) => ({
+            bones: usableCustomRig.bones.map((b) => ({
               name: b.name,
               parent: b.parent,
               head: [...b.head] as [number, number, number],
@@ -5800,11 +5806,15 @@ export function buildHumanBodyTemplateGeometry(
   // Skeleton + skin weights (optional).
   let rig: HumanRig | undefined;
   if (options.rig) {
-    // Un esqueleto de cuadrúpedo reenviado por el panel no sirve en este camino humanoide.
-    const customHumanRig = options.customRig?.bones.some((b) => b.name === 'RightFoot') ? options.customRig : null;
-    rig = customHumanRig
+    // Un esqueleto anterior de criatura no sirve para este molde humanoide.
+    const custom = options.customRig;
+    const usableCustomRig =
+      custom && ['Hips', 'Head', 'RightFoot', 'LeftFoot'].every((n) => custom.bones.some((b) => b.name === n))
+        ? custom
+        : null;
+    rig = usableCustomRig
       ? {
-          bones: customHumanRig.bones.map((b) => ({
+          bones: usableCustomRig.bones.map((b) => ({
             name: b.name,
             parent: b.parent,
             head: [...b.head] as [number, number, number],

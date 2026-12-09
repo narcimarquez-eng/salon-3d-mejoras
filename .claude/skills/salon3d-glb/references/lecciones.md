@@ -338,3 +338,174 @@ Mira el script más parecido antes de empezar uno nuevo:
 - **El operador `**` del motor dio NaN** (`(a - b) ** 2 + c ** 2` dentro de `math.sqrt`): todas las
   escamas salieron en (0,0,0) sin ningún error. Usa `x * x` o `math.pow`. Para encontrar fallos así:
   ejecutar el script en CPython con `sys.modules['bpy'] = MagicMock()` y comparar con el GLB exportado.
+## Tiburón con patas (desde una hoja de vistas)
+
+- Las imágenes de `mat.color_map` no se cargaban (la biblioteca de texturas estaba vacía): ahora
+  se precargan las que nombra el script, también con el nombre en una variable (`HOJA = "..."`).
+- El visor usa el material EEVEE (o Cycles/Cel) según el modo, no el PBR base: un mapa de imagen
+  hay que ponérselo a todos o sale blanco.
+- Patas: mídelas en la hoja. Hechas el doble de gruesas que en la foto cogían el fondo y salían
+  con rayas claras. Para unirlas al cuerpo sin que parezcan clavadas, el tubo nace estrecho muy
+  dentro del cuerpo y se abre al cruzar la piel; con la misma foto en cuerpo y patas no hay
+  salto de color.
+- Proyección: con todas las vistas al mismo peso, la costura perfil/cenital salía en dientes de
+  sierra a media altura del costado; peso 1.7 al perfil la sube al lomo.
+
+## Monstruo y poni (mismo método que el tiburón)
+
+- Cuerpo de una sola pieza del hocico a la grupa (cabeza, cuello y tronco): en el perfil cada
+  columna tiene una sola parte del cuerpo, así que basta una tabla [px, arriba, abajo] y otra de
+  medio ancho en la cenital. Patas, cola, orejas y púas aparte.
+- Hoja con dos perfiles mirando al mismo lado: se usa uno (el que enseña la cola) con lado 0,
+  que lo pone en los dos costados (el otro sale volteado).
+- Manchas blancas en crin, cola y tupé: eran los huecos claros entre pelos, que el preparador
+  tomaba por figura. Con umbral 150 cuentan como fondo y se rellenan con el color de al lado.
+- La cola o la barriga que llegan justo al borde de la silueta cogen el fondo: mételas unos
+  píxeles dentro (la barriga del monstruo, 8 px; la cola del poni iba 20 px desplazada).
+
+## Animar como cuadrúpedo (`src/human/animateQuadruped.ts`)
+
+- Junta las piezas en el mundo, pone los pies en el suelo, coloca el esqueleto de
+  `creatureRig.ts` (cabeza hacia +Z de three, es decir -Y del script) y genera los clips de
+  `creatureAnimations.ts`.
+- Fallo visto: la malla salía estirada en reposo porque `new THREE.Skeleton(bones)` calcula la
+  pose de reposo al crearse, antes de colocar los huesos, y `bind(skeleton, matriz)` no la
+  recalcula. Hay que llamar a `skeleton.calculateInverses()` tras `updateMatrixWorld`.
+- Las piezas con el mismo material se juntan en una sola malla: el monstruo pasó de 52 mallas
+  (y 52 esqueletos en el .glb) a 2.
+
+## Dragón (hoja de 2 filas, alas abiertas)
+
+- Cada vista de la hoja estaba a una escala distinta (frente más cerca, espalda más lejos):
+  mídela cruzando cabeza, patas y cola entre vistas, no des por hecho la misma escala.
+- Cenital con la cabeza arriba en la foto: vista `"zr"` (horizontal = X, vertical = Y).
+- Alas: contorno sacado de la cenital (borde de delante y de detrás por columna), levantadas
+  hacia fuera y con los dedos caídos hacia atrás. Su piel es solo la cenital (en el perfil
+  están plegadas, no coinciden).
+- Animar con alas: el esqueleto no las veía porque medía el tronco con las alas incluidas.
+  Ahora las piezas con "Ala"/"Wing" en el nombre no cuentan para el ancho del tronco (llama
+  así a las alas). En el suelo las alas se quedan abiertas: plegarlas con los ángulos de los
+  dragones de la app enrollaba la membrana.
+
+## Lobo acorazado: modelos ligeros para juegos
+
+- La hoja entera como textura pesaba 2-4 MB y además el exportador guardaba las fotos como PNG.
+  Ahora: `preparar_hoja_fotos.py` y luego `atlas_vistas.py` (solo las 4 vistas, cenital girada,
+  1024 px, ~120 KB); las imágenes .jpg se exportan como JPEG.
+- Las normales de las mallas con foto no se compartían (el motor las recalculaba al final del
+  script en triángulos sueltos): salían facetadas y el .glb no podía unir vértices. Arreglado:
+  el motor respeta `normalesFijas` y el exportador une los vértices iguales. Lobo: 0,51 MB
+  quieto y 0,86 MB animado (antes 1,0 y 2,1 MB).
+- Los niveles High/Medium/Low bajan la textura a 384/256/128 px: con un atlas de 4 fotos se
+  ve borroso. Para estos modelos usa Completo (ya es ligero).
+- "Animar como cuadrúpedo" solo pone alas si hay piezas llamadas Ala/Wing: las hombreras
+  anchas del lobo se tomaban por alas.
+- Barniz (Coat) en la piel de foto deja puntitos blancos de brillo: déjalo a 0.
+
+## Arquero esqueleto (humanoide para juego)
+
+- Cuerpo hecho de tubos verticales (cabeza, costillas, falda) y tubos por los huesos de
+  brazos y piernas, todos medidos en frente (x) y perfil (y). Piel: atlas de 4 vistas en una
+  fila (`atlas_vistas.py ... 5000`), 200 KB.
+- Arco: tubo por la línea central de su vista en la hoja, con su propia vista "x". Se llama
+  AR_Arco: "Animar → Humanoide" lo pone rígido en la mano derecha (como lo sujetan las
+  animaciones de arquero). Evita "arma"/"arco" en otros nombres (Armadura lo contiene).
+- Esqueleto humanoide por proporciones (cadera 0,5 H, hombros 0,79 H...) y por la forma
+  (pies = lo más bajo de cada lado; manos = lo más alejado a cada lado). Resultado: 0,54 MB
+  animado con 3.000 triángulos.
+
+## Arquero: disparo, flecha y pose inclinada
+
+- Personaje inclinado al cargar el .glb animado: se exportó con una animación en marcha (la
+  última, Death) y los clips que no tocan la cadera la dejaban como estaba. Ahora la
+  exportación pone el esqueleto en reposo (`skeleton.pose()`) y cada clip lleva pista de
+  todos los huesos (`fillMissingBoneTracks`). Re-exportados todos los animados.
+- El Attack de arquero de Enemigo-rpg no vale para este esqueleto (la mano que tensa se iba
+  arriba y afuera): `createBowShotClip` lo resuelve por objetivos con IK de dos huesos
+  (arco al frente a la altura del hombro, cuerda a la cara con el codo alto).
+- Arco con hueso propio (Bow, hijo de la mano derecha) cuyo giro se calcula para seguir recto
+  respecto al cuerpo; flecha con hueso propio (Arrow, hijo de la cadera) montada entre la mano
+  que tensa y el arco, que sale recta hacia delante y desaparece hasta el siguiente disparo.
+- Dedos: cuatro falanges y pulgar por mano, cinco dedos por pie (tubos finos con la foto).
+
+## Coche solar de madera (desde fotos reales, no una hoja de vistas)
+
+- Fotos con perspectiva: no se proyectan enteras. Medidas de la vista de lado y texturas por
+  recortes (madera repetida con color_map_scale, cara con ojos y lateral de la cabeza como
+  calcomanías finas delante de la pieza de madera, llanta con máscara circular).
+- Neumático: goma negra con tacos; la foto de la llanta solo en un disco fino por fuera (en el
+  cilindro entero, la banda de rodadura salía con rayas plateadas).
+- Botón "Juego" (pestaña Blender Python): junta las piezas que comparten material y quita el
+  suelo. Coche: de 146 piezas a 13 y de 0,51 a 0,32 MB.
+
+## Blender de verdad (módulo bpy 5.3, sin ventana)
+
+- Instalación: `python3 -m venv <dir> && <dir>/bin/pip install bpy==5.3.0` (paquete oficial de
+  la Blender Foundation; ~1 GB). Renderiza con Cycles en CPU (unos 5-8 s por vista a 700 px).
+- `scripts/salon3d_blender.py script.py prefijo [--glb out.glb] [--juego]`: ejecuta un script
+  de la app en Blender. Traduce color_map / color_map_views / color_map_scale (UV por cara con
+  la misma regla que la app), ignora render.set_* y texture, suaviza por ángulo, renderiza
+  frente/lado/espalda/3/4 y exporta (con --juego: sin suelo, una malla, Draco y JPEG).
+- `scripts/blender_animar.py script.py animado_de_la_app.glb out.glb prefijo --rigidas
+  "OR_Baston:RightHand"`: mismo esqueleto y animaciones que la app, pero con pesos
+  automáticos de Blender (calor). En modelos hechos de piezas el calor falla en muchas (14-40 %
+  de vértices): esas piezas, y las pequeñas o de manos y pies, van enteras a su hueso.
+- Trampas vistas: bmesh solo se puede importar después de bpy; el importador glTF añade una
+  esfera para dibujar huesos (no medirla); los huesos importados apuntan hacia donde quiere
+  Blender (el tramo real va del inicio del hueso al inicio de su hijo); las anotaciones
+  "# ..." al final de `mat.color_map_scale = ...` rompían la traducción.
+- Resultado: misma forma y piel que en la app; luz y sombras mejores; .glb un 20 % más ligero
+  (Draco). Con pesos automáticos el tronco y los hombros se doblan algo más suaves, pero en
+  modelos de piezas no hay gran diferencia frente a la app.
+- Arreglo en la app de paso: el esqueleto humanoide tomaba como mano el punto más alejado
+  (un pincho del brazal, o la pierna). Ahora: el punto más lejano al hombro por fuera del
+  ancho de las piernas.
+
+## Draco en la app
+
+- three.js lee Draco pero no lo escribe: `src/utils/dracoCompress.ts` comprime el .glb ya
+  exportado con glTF-Transform + el codificador oficial `draco3d` (wasm; el archivo "nodejs"
+  funciona en el navegador con `locateFile`). Conserva huesos, animaciones y texturas.
+- El visor abre .glb con Draco (DRACOLoader con el decodificador en public/draco).
+- Gana mucho en geometría (coche 0,53 → 0,20 MB) y poco cuando manda la textura (orco
+  animado 0,87 → 0,65 MB): para eso, bajar la textura (High/Medium) o un atlas más pequeño.
+
+## Retexturizar un modelo del panel de fotos (titán)
+
+- El panel da buena forma, pero los costados salen estirados y la foto de perfil al 100 %
+  hace franjas. `scripts/repiel_panel.cjs entrada.glb /textures/atlas.jpg '<cfg>' salida.glb`
+  conserva forma, esqueleto y animaciones y le pone la piel con la regla de las vistas
+  (cfg: escala del atlas, pesos, rectángulos de cada vista en la hoja y su origen en el atlas;
+  ejemplo en el commit del titán). Los brazos (fuera de `medioTronco`) y las filas `tapadas`
+  (donde la mano tapa el muslo en el perfil) nunca usan el perfil.
+- Caras de canto cogen la línea de tinta del contorno: preparar la hoja con
+  `preparar_hoja_fotos.py ... 50 0 150 7` (quitar 7 px de borde) y usar ese atlas.
+- Bulto en los muslos: en la foto de perfil las manos tapan el muslo y el panel lo toma como
+  grosor de la pierna. `scripts/quitar_bulto_perfil.cjs` lo aplana por anillos (no por
+  franjas de altura fijas: con franjas vacías salen ondas horizontales).
+- (Ver corrección abajo) La animación Walk del panel estiraba la entrepierna en el paso largo.
+- Corrección: el estirón de la entrepierna no eran los pesos sino el hueso de la mano
+  izquierda puesto en la rodilla. Con brazos en A, al acabarse la mano la cadena del brazo
+  (humanRig.ts) saltaba a la pierna de ese lado; ahora rechaza saltos de más de 0,04·alto.
+  Para comprobar un rig: posiciones de los huesos en reposo, deben ser simétricas.
+
+## Cabaña de troncos espectacular (cabana_espectacular/)
+
+- capturar_y_exportar.cjs ya no encuadra con la interfaz actual (los botones de vista no
+  responden y la cámara queda pegada al modelo). Para exportar: `scripts/exportar_glb.cjs`
+  (pulsa el botón por código). Para ver el modelo, renderiza el .glb con three.js aparte.
+- La exportación Completo deja una pieza y un material por objeto (644): para juegos usa
+  "Juego" y después dedup + flatten + join + weld (glTF-Transform) y texturas PNG a JPEG de
+  512 px: 3,4 MB -> 1,2 MB (0,29 MB con Draco) con los mismos triángulos.
+- En el motor, `(k + f) % 2` falla (paréntesis seguido de %): guarda la suma en una variable.
+- Faldones con cumbrera a lo largo de X: giro en X; +ángulo levanta el lado +Y.
+
+## Texturas fotográficas del usuario y cabaña con patio (cabana_patio/)
+
+- 50 texturas de 512 px recortadas de cinco láminas, en `public/textures/`: `suelo_piedras_t01..t10`,
+  `tejado_t01..t10`, `madera_cabana_t01..t10`, `piedra_pared_t01..t10`, `agua_t01..t10`. Se usan con
+  `mat.color_map = "tejado_t03"` y `mat.color_map_scale = metros por repetición`; color base
+  blanco (1, 1, 1) para no oscurecer la foto. Agua: `alfa` 0,2-0,8 y `barniz` 1.
+- La exportación "Juego" quita las piezas que se llaman "Suelo": el suelo de un patio debe
+  llamarse de otra forma (`CP_Empedrado`).
+- `scripts/optimizar_juego_draco.mjs` hace la limpieza final (juntar por material, JPEG, Draco opcional).

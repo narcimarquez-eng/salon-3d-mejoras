@@ -90,6 +90,11 @@ Panel **"Posición y Tamaño Translúcido (Junto al Frente)"** → **Abrir edito
 
 ## 6. Exportar
 
+- Casilla **"Comprimir con Draco"** (bajo los botones de "Bajar escena actual en .GLB"): al
+  exportar (Completo/High/.../Juego) comprime la geometría. Coche: 0,53 → 0,20 MB; orco animado:
+  0,87 → 0,65 MB (la textura no cambia). El juego debe leer Draco (three.js con DRACOLoader,
+  Unity glTFast, Babylon); Godot no lo lee. La app abre esos .glb (decodificador en public/draco).
+
 - **Descargar .GLB Completo (100 %)** en el panel del personaje: incluye esqueleto y animaciones.
 - Debajo: **High / Medium / Low / Min** con menos triángulos (Low y Min para juego en navegador).
 - En el estudio Python, **Completo** en "Bajar escena actual en .GLB" exporta la escena que has
@@ -97,7 +102,25 @@ Panel **"Posición y Tamaño Translúcido (Junto al Frente)"** → **Abrir edito
 - Para un personaje, usa siempre el botón del propio panel: el exportador general pierde el
   esqueleto.
 
-## 7. Estudio Python (Blender Python)
+## 7. Animar (cuadrúpedo o humanoide)
+
+- Botones **Cuadrúpedo** y **Humanoide** en el recuadro verde "Animar". Humanoide: bípedo en
+  pose A o T mirando al frente; 19 huesos y 11 animaciones (Idle, Walk, Attack, Hit, Death...).
+  Una pieza con "Arco"/"Bow" en el nombre va rígida en la mano derecha y Attack pasa a ser un
+  disparo con arco; otras armas (espada, hacha, escudo...) van rígidas en la mano más cercana.
+
+- Recuadro verde **"Animar como cuadrúpedo"**, en la pestaña Blender Python (bajo "Bajar escena
+  actual en .GLB") y en Monstruos & GLB. Pone al modelo del visor (un script o un .glb cargado)
+  un esqueleto de 30 huesos y 11 animaciones: Idle, Walk, Trot, Run, Pounce, Attack, Bite, Hit,
+  Death, Sit y RestPose.
+- **"La cabeza mira a"**: Delante para los modelos de los scripts (hocico hacia -Y del script);
+  para un .glb que mire a otro lado, elige su dirección.
+- Tras pulsar **Animar**, la app pasa a Monstruos & GLB con la lista de animaciones; el .glb con
+  huesos y animaciones se baja con Completo / High / Medium / Low.
+- La boca no se abre (la cabeza es una pieza): Bite y Attack mueven la cabeza entera. Sit hace
+  que se alce sobre las patas de atrás.
+
+## 8. Estudio Python (Blender Python)
 
 - Pestaña **Blender Python** → **Estudio Completo** abre el editor grande.
 - Pega o escribe un script, pulsa **Ejecutar** (o Ctrl+Enter) y mira el visor.
@@ -106,7 +129,7 @@ Panel **"Posición y Tamaño Translúcido (Junto al Frente)"** → **Abrir edito
 - El visor tiene el contorno apagado y PBR por defecto; el grosor del contorno del motor se
   ajusta solo al tamaño de cada pieza.
 
-## 8. Problemas típicos
+## 9. Problemas típicos
 
 - **"No cambia el modelo al mover la foto":** estás en Manual. Pulsa **Ver cambios**, o pasa a
   Tiempo real.

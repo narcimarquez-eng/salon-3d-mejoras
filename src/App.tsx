@@ -45,6 +45,8 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeMeshesByMaterial } from './utils/meshDeformer';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { compressGlbWithDraco } from './utils/dracoCompress';
 import {
   Boxes,
   CodeXml,
@@ -99,6 +101,7 @@ import {
 } from './human/humanBodyTemplate';
 import type { HumanBuildOptions, HumanImageSet } from './human/buildHuman';
 import { createCreatureAnimationClips } from './human/creatureAnimations';
+import { rigQuadrupedFromObject, rigHumanoidFromObject, exportStaticMergedGLB, QuadrupedFacing } from './human/animateQuadruped';
 import {
   averageSilhouettes,
   estimateOutlineThickness,
@@ -216,6 +219,28 @@ export default function App() {
   const [humanResult, setHumanResult] = useState<HumanPanelResult | null>(null);
   const [humanError, setHumanError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  // Comprimir la geometría del .glb con Draco al exportar (para juegos; recordado en el navegador)
+  const [useDraco, setUseDraco] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('exportar-draco') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleDraco = (v: boolean) => {
+    setUseDraco(v);
+    try {
+      localStorage.setItem('exportar-draco', v ? '1' : '0');
+    } catch {
+      /* sin almacenamiento: solo esta sesión */
+    }
+  };
+  /** Aplica Draco si la casilla está marcada; devuelve los bytes y una nota para el tamaño. */
+  const maybeDraco = async (bytes: Uint8Array): Promise<{ bytes: Uint8Array; nota: string }> => {
+    if (!useDraco) return { bytes, nota: '' };
+    const r = await compressGlbWithDraco(bytes);
+    return { bytes: r.bytes, nota: `, Draco: ${(r.before / 1048576).toFixed(2)} → ${(r.after / 1048576).toFixed(2)} MB` };
+  };
   const [exportTier, setExportTier] = useState<MonsterTier>('completo');
   const [lastExportSize, setLastExportSize] = useState<string | null>(null);
   const [activeAnimation, setActiveAnimation] = useState('idle');
@@ -228,6 +253,10 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeGlbSource, setActiveGlbSource] = useState<GlbSource | null>(null);
   const [loadedAnimations, setLoadedAnimations] = useState<{ id: string; label: string }[]>([]);
+  // Animar como cuadrúpedo: hacia dónde mira la cabeza del modelo, si está trabajando y su resultado
+  const [quadFacing, setQuadFacing] = useState<QuadrupedFacing>(0);
+  const [quadBusy, setQuadBusy] = useState(false);
+  const [quadInfo, setQuadInfo] = useState<string | null>(null);
   const [exportedGlb, setExportedGlb] = useState<
     (PreparedDownload & { sizeMb: string; note?: string }) | null
   >(null);
@@ -855,6 +884,10 @@ nodo.data.materials.append(mat)`);
     updateGlbPanel = true
   ) => {
     const loader = new GLTFLoader();
+    // Para abrir .glb comprimidos con Draco (los que exporta la propia app con la casilla)
+    const draco = new DRACOLoader();
+    draco.setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+    loader.setDRACOLoader(draco);
     const copy = new Uint8Array(bytes.byteLength);
     copy.set(bytes);
     const gltf = await loader.parseAsync(copy.buffer, '');
@@ -988,17 +1021,45 @@ nodo.data.materials.append(mat)`);
         cleanReport.push({ view: c.view, x: c.x, y: c.y, removed });
       }
 
-      const frontLayer = images.frontLayer ? loadLayerMap(images.frontLayer, frontData.crop) : null;
-      const rawBackLayer = images.backLayer
-        ? loadLayerMap(images.backLayer, backData?.crop ?? frontData.crop)
-        : null;
-      const sideLayer = images.sideLayer
-        ? loadLayerMap(images.sideLayer, sideData?.crop ?? null)
-        : null;
-      const sideLeftLayer = useSideLeft && images.sideLeftLayer
-        ? loadLayerMap(images.sideLeftLayer, sideLeftData?.crop ?? null)
-        : null;
-      const topLayer = images.topLayer ? loadLayerMap(images.topLayer, topData?.crop ?? null) : null;
+      // Un mapa de capas que cubre mucho menos que la foto de su vista no es un mapa: es ruido o
+      // un trozo de la figura mal cortado de la hoja. Usarlo dejaría la silueta casi vacía.
+      const usableLayer = (
+        layer: ReturnType<typeof loadLayerMap> | null,
+        view: { cutout: Uint8Array } | null
+      ) => {
+        if (!layer) return null;
+        let painted = 0;
+        for (let k = 0; k < layer.offset.length; k++) if (Number.isFinite(layer.offset[k])) painted++;
+        let photo = 0;
+        if (view) for (let k = 0; k < view.cutout.length; k++) if (view.cutout[k] === 1) photo++;
+        if (painted < 200 || (photo > 0 && painted < photo * 0.25)) {
+          console.warn('Mapa de capas ignorado: cubre muy poco de la figura', { painted, photo });
+          return null;
+        }
+        return layer;
+      };
+      const frontLayer = usableLayer(
+        images.frontLayer ? loadLayerMap(images.frontLayer, frontData.crop) : null,
+        frontPrep
+      );
+      const rawBackLayer = usableLayer(
+        images.backLayer ? loadLayerMap(images.backLayer, backData?.crop ?? frontData.crop) : null,
+        backData ? rawBackPrep : frontPrep
+      );
+      const sideLayer = usableLayer(
+        images.sideLayer ? loadLayerMap(images.sideLayer, sideData?.crop ?? null) : null,
+        sidePrep
+      );
+      const sideLeftLayer = usableLayer(
+        useSideLeft && images.sideLeftLayer
+          ? loadLayerMap(images.sideLeftLayer, sideLeftData?.crop ?? null)
+          : null,
+        sideLeftPrep
+      );
+      const topLayer = usableLayer(
+        images.topLayer ? loadLayerMap(images.topLayer, topData?.crop ?? null) : null,
+        topPrep
+      );
 
       const pTransforms = options.photoTransforms;
       // Aplicar rotación y espejo en los tensores de 256x256; la posición X/Y y la escala del recuadro
@@ -1100,7 +1161,7 @@ nodo.data.materials.append(mat)`);
       // Origen de textura difusa (albedo):
       // Por defecto ('original'), la textura se toma 100% de las fotos originales (Fila 0).
       const useLayerTexture =
-        options.textureSource === 'layerMap' && Boolean(images.frontLayer);
+        options.textureSource === 'layerMap' && Boolean(images.frontLayer && frontLayer);
 
       const diffuseFrontPrep = useLayerTexture && images.frontLayer
         ? (() => {
@@ -1109,7 +1170,7 @@ nodo.data.materials.append(mat)`);
             return p;
           })()
         : frontPrep;
-      const diffuseBackPrep = useLayerTexture && images.backLayer
+      const diffuseBackPrep = useLayerTexture && images.backLayer && rawBackLayer
         ? (() => {
             const p = prepareView(imageToSourceAndCrop(images.backLayer).source, true, DEFAULT_CUTOUT);
             if (pTransforms?.back) applyPhotoTransformToPreparedView(p, null, pTransforms.back, false, false);
@@ -1119,14 +1180,14 @@ nodo.data.materials.append(mat)`);
             return p;
           })()
         : backPrep;
-      const diffuseSidePrep = useLayerTexture && images.sideLayer
+      const diffuseSidePrep = useLayerTexture && images.sideLayer && sideLayer
         ? (() => {
             const p = prepareView(imageToSourceAndCrop(images.sideLayer).source, false, DEFAULT_CUTOUT);
             if (pTransforms?.side) applyPhotoTransformToPreparedView(p, null, pTransforms.side, false, false);
             return p;
           })()
         : sidePrep;
-      const diffuseSideLeftPrep = useLayerTexture && useSideLeft && images.sideLeftLayer
+      const diffuseSideLeftPrep = useLayerTexture && useSideLeft && images.sideLeftLayer && sideLeftLayer
         ? (() => {
             const p = prepareView(imageToSourceAndCrop(images.sideLeftLayer).source, false, DEFAULT_CUTOUT);
             if (pTransforms?.sideLeft) applyPhotoTransformToPreparedView(p, null, pTransforms.sideLeft, false, false);
@@ -1199,6 +1260,11 @@ nodo.data.materials.append(mat)`);
           ? { ...options, profileTexturePct: 100 }
           : options;
       const stats = buildHumanBodyTemplateGeometry(geometry, inputs, moldOptions);
+      if (!geometry.getAttribute('position') || stats.vertexCount === 0) {
+        throw new Error(
+          'No se encontró la figura en la foto de frente: la silueta quedó vacía. Revisa que la hoja tenga fondo liso y que la vista de frente esté en la primera columna.'
+        );
+      }
       currentHumanStatsRef.current = stats;
       applyNormalSmoothingToModel(new Mesh(geometry));
 
@@ -1374,6 +1440,36 @@ nodo.data.materials.append(mat)`);
     }
   };
 
+  /** Pone esqueleto de cuadrúpedo y animaciones al modelo del visor y lo vuelve a cargar animado */
+  const handleAnimateQuadruped = async (tipo: 'cuadrupedo' | 'humanoide' = 'cuadrupedo') => {
+    const group = currentModelGroupRef.current;
+    if (!group || group.children.length === 0) {
+      setQuadInfo('No hay ningún modelo en el visor. Ejecuta un script o carga un .glb primero.');
+      return;
+    }
+    setQuadBusy(true);
+    setQuadInfo(null);
+    try {
+      const res =
+        tipo === 'humanoide'
+          ? await rigHumanoidFromObject(group, quadFacing)
+          : await rigQuadrupedFromObject(group, quadFacing);
+      await loadGlbBytesIntoScene(res.bytes, `${tipo}_animado.glb`, true);
+      const walk = res.clipNames.includes('Walk') ? 'Walk' : res.clipNames[0];
+      if (walk) handleAnimationChange(walk);
+      setActiveTab('monsters');
+      setQuadInfo(
+        `Animado: ${res.boneCount} huesos, ${res.clipNames.length} animaciones (${res.clipNames.join(', ')}). ` +
+          'Bájalo con los botones Completo / High / Medium / Low.'
+      );
+    } catch (err) {
+      console.error('Error al animar como cuadrúpedo:', err);
+      setQuadInfo(`No se pudo animar: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setQuadBusy(false);
+    }
+  };
+
   const handleAnimationChange = (id: string) => {
     setActiveAnimation(id);
     if (!mixerRef.current) return;
@@ -1412,6 +1508,12 @@ nodo.data.materials.append(mat)`);
     setExportError(null);
     try {
       const targetObj = group.children.length === 1 ? group.children[0] : group;
+      // Con una animación en marcha, el esqueleto vuelve a su pose de reposo antes de
+      // guardar: si no, el .glb guarda el fotograma del momento (p. ej. caído en Death)
+      targetObj.traverse((o) => {
+        const sk = (o as SkinnedMesh).skeleton;
+        if (sk) sk.pose();
+      });
       // Escenas sin esqueleto (scripts Python): las piezas que comparten material se unen en una
       // sola malla (un draw call por material). Se hace sobre una copia; la escena no cambia.
       let hasSkin = false;
@@ -1450,16 +1552,18 @@ nodo.data.materials.append(mat)`);
         }
       }
 
+      const dr = await maybeDraco(finalBytes);
+      finalBytes = dr.bytes;
       const filename =
         tierToUse === 'completo'
-          ? 'celshade_personaje_completo.glb'
-          : `celshade_personaje_${tierToUse}.glb`;
+          ? `celshade_personaje_completo${useDraco ? '_draco' : ''}.glb`
+          : `celshade_personaje_${tierToUse}${useDraco ? '_draco' : ''}.glb`;
       const prepared = await stageAndPrepareDownload(finalBytes, filename, 'model/gltf-binary');
       initiateDownload(prepared);
 
       const kb = finalBytes.byteLength / 1024;
       const sizeValue = kb < 1024 ? `${kb.toFixed(1)} KB` : `${(kb / 1024).toFixed(2)} MB`;
-      const sizeStr = `${sizeValue} (${spec.shortLabel})`;
+      const sizeStr = `${sizeValue} (${spec.shortLabel}${dr.nota})`;
       setLastExportSize(sizeStr);
       replaceExportedGlb({
         ...prepared,
@@ -1471,6 +1575,24 @@ nodo.data.materials.append(mat)`);
       setExportError(
         err instanceof Error ? err.message : 'Error al generar y guardar el archivo GLB'
       );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  /** .glb para juego: junta las piezas por material (pocas mallas) y quita el suelo */
+  const handleExportGameGLB = async () => {
+    const group = currentModelGroupRef.current;
+    if (!group || group.children.length === 0) return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      const { bytes: raw, meshCount } = await exportStaticMergedGLB(group);
+      const dr = await maybeDraco(raw);
+      handleDownloadOptimizedBytes(dr.bytes, useDraco ? 'modelo_juego_draco.glb' : 'modelo_juego.glb');
+      setLastExportSize(`${(dr.bytes.byteLength / 1048576).toFixed(2)} MB (Juego, ${meshCount} mallas${dr.nota})`);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Error al generar el GLB para juego');
     } finally {
       setExporting(false);
     }
@@ -1983,6 +2105,50 @@ nodo.data.materials.append(mat)`);
                 </button>
               </div>
 
+              {/* Animar como cuadrúpedo: esqueleto automático y 11 animaciones */}
+              <div className="p-2.5 rounded-lg bg-slate-900/90 border border-emerald-800/60 space-y-1.5">
+                <div className="text-[10px] font-semibold text-emerald-300">
+                  Animar (esqueleto y animaciones automáticos)
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <label className="text-[10px] text-slate-400 shrink-0" htmlFor="quad-facing-glb">
+                    La cabeza mira a
+                  </label>
+                  <select
+                    id="quad-facing-glb"
+                    value={quadFacing}
+                    onChange={(e) => setQuadFacing(Number(e.target.value) as QuadrupedFacing)}
+                    className="flex-1 bg-slate-950 border border-slate-700 rounded text-[10px] text-slate-200 px-1 py-0.5"
+                  >
+                    <option value={0}>Delante (como los scripts)</option>
+                    <option value={180}>Detrás</option>
+                    <option value={90}>Derecha</option>
+                    <option value={270}>Izquierda</option>
+                  </select>
+                  <button
+                    type="button"
+                    data-testid="animar-cuadrupedo-glb"
+                    disabled={quadBusy || polyStats.verts === 0}
+                    onClick={() => handleAnimateQuadruped('cuadrupedo')}
+                    title="Cuatro patas (y alas si hay piezas llamadas Ala/Wing)"
+                    className="px-2 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-bold cursor-pointer disabled:opacity-40 shrink-0"
+                  >
+                    {quadBusy ? '...' : 'Cuadrúpedo'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="animar-humanoide-glb"
+                    disabled={quadBusy || polyStats.verts === 0}
+                    onClick={() => handleAnimateQuadruped('humanoide')}
+                    title="Bípedo en pose A o T. Una pieza llamada Arco/Bow da animaciones de arquero"
+                    className="px-2 py-1 rounded bg-teal-500 hover:bg-teal-400 text-slate-950 text-[10px] font-bold cursor-pointer disabled:opacity-40 shrink-0"
+                  >
+                    {quadBusy ? '...' : 'Humanoide'}
+                  </button>
+                </div>
+                {quadInfo && <div className="text-[10px] text-emerald-200/90">{quadInfo}</div>}
+              </div>
+
               {/* Selector de animaciones si el GLB/Monstruo cargado tiene clips */}
               {loadedAnimations.length > 0 && (
                 <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1.5">
@@ -2215,7 +2381,7 @@ nodo.data.materials.append(mat)`);
                 <div className="text-[10px] font-semibold text-slate-300">
                   Bajar escena actual en .GLB por nivel de optimización:
                 </div>
-                <div className="grid grid-cols-5 gap-1">
+                <div className="grid grid-cols-6 gap-1">
                   {(['completo', 'high', 'medium', 'low', 'minimum'] as MonsterTier[]).map((t) => (
                     <button
                       key={t}
@@ -2227,7 +2393,29 @@ nodo.data.materials.append(mat)`);
                       {EXPORT_TIER_SPECS[t].shortLabel}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    data-testid="export-juego"
+                    disabled={exporting || polyStats.verts === 0}
+                    onClick={handleExportGameGLB}
+                    title="Para juegos: junta las piezas que comparten material en una sola malla y quita el suelo"
+                    className="py-1 px-1 rounded bg-emerald-950 hover:bg-emerald-500/20 border border-emerald-700 hover:border-emerald-400 text-[10px] text-emerald-200 font-semibold text-center cursor-pointer disabled:opacity-40"
+                  >
+                    Juego
+                  </button>
                 </div>
+                <label
+                  className="flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer"
+                  title="Comprime la geometría con Draco: el .glb pesa bastante menos. El juego debe saber leerlo (three.js: DRACOLoader; Unity glTFast y Babylon lo leen; Godot no)."
+                >
+                  <input
+                    type="checkbox"
+                    data-testid="export-draco"
+                    checked={useDraco}
+                    onChange={(e) => toggleDraco(e.target.checked)}
+                  />
+                  <span>Comprimir con Draco (más ligero; el juego debe leer Draco)</span>
+                </label>
               </div>
 
               {/* NUEVA SECCIÓN: Pintor de Piezas y Zonas Completas Marcadas con Textura Determinada */}
@@ -2259,6 +2447,50 @@ nodo.data.materials.append(mat)`);
                 onApply={handleApplyCatalogTextureToScene}
               />
 
+
+              {/* Animar como cuadrúpedo: esqueleto automático y 11 animaciones */}
+              <div className="p-2.5 rounded-lg bg-slate-900/90 border border-emerald-800/60 space-y-1.5">
+                <div className="text-[10px] font-semibold text-emerald-300">
+                  Animar (esqueleto y animaciones automáticos)
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <label className="text-[10px] text-slate-400 shrink-0" htmlFor="quad-facing-py">
+                    La cabeza mira a
+                  </label>
+                  <select
+                    id="quad-facing-py"
+                    value={quadFacing}
+                    onChange={(e) => setQuadFacing(Number(e.target.value) as QuadrupedFacing)}
+                    className="flex-1 bg-slate-950 border border-slate-700 rounded text-[10px] text-slate-200 px-1 py-0.5"
+                  >
+                    <option value={0}>Delante (como los scripts)</option>
+                    <option value={180}>Detrás</option>
+                    <option value={90}>Derecha</option>
+                    <option value={270}>Izquierda</option>
+                  </select>
+                  <button
+                    type="button"
+                    data-testid="animar-cuadrupedo-py"
+                    disabled={quadBusy || polyStats.verts === 0}
+                    onClick={() => handleAnimateQuadruped('cuadrupedo')}
+                    title="Cuatro patas (y alas si hay piezas llamadas Ala/Wing)"
+                    className="px-2 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-bold cursor-pointer disabled:opacity-40 shrink-0"
+                  >
+                    {quadBusy ? '...' : 'Cuadrúpedo'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="animar-humanoide-py"
+                    disabled={quadBusy || polyStats.verts === 0}
+                    onClick={() => handleAnimateQuadruped('humanoide')}
+                    title="Bípedo en pose A o T. Una pieza llamada Arco/Bow da animaciones de arquero"
+                    className="px-2 py-1 rounded bg-teal-500 hover:bg-teal-400 text-slate-950 text-[10px] font-bold cursor-pointer disabled:opacity-40 shrink-0"
+                  >
+                    {quadBusy ? '...' : 'Humanoide'}
+                  </button>
+                </div>
+                {quadInfo && <div className="text-[10px] text-emerald-200/90">{quadInfo}</div>}
+              </div>
               {bpyError && (
                 <div className="p-2 rounded bg-rose-950/80 border border-rose-500/50 text-[11px] text-rose-200">
                   {bpyError}

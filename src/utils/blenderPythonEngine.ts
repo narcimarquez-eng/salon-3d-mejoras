@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   applyGlobalLaplacianSmoothing,
   decimateModelGeometry,
@@ -32,6 +33,10 @@ import {
   applyBoxProjectedUv,
   applyMosaicUvProjection,
   findCatalogTextureOrSubTile,
+  applyPhotoViewsUv,
+  ensureColorMapLoaded,
+  isColorMapLoaded,
+  PhotoView,
   getColorMapSet,
   loadPolyHavenColorMapSet,
   parsePolyHavenSpec,
@@ -1691,6 +1696,10 @@ export interface ExtendedPBRMaterialProps {
   colorMapTileMeters?: number;
   /** Textura THREE.Texture de imagen externa cargada dinámicamente vía ShaderNodeTexImage o uploadedTextures */
   customImageTexture?: THREE.Texture | null;
+  /** Vistas de una hoja de fotos que se proyectan sobre la malla (en vez de repetir la imagen) */
+  colorMapViews?: PhotoView[] | null;
+  /** El script usa Z hacia arriba (las vistas van en metros del script) */
+  colorMapZUp?: boolean;
   metallic?: number;
   roughness?: number;
   emissionColor?: THREE.Color | null;
@@ -2016,8 +2025,25 @@ function applyMaterialToThreeMesh(
     mesh.userData.originalRoughnessMap = imageSet?.roughness ?? null;
     mesh.userData.originalMetalnessMap = imageSet?.metalness ?? null;
     const geometry = mesh.geometry as THREE.BufferGeometry;
-    if (!geometry.attributes.uv || !geometry.userData.hasCustomUV) {
-      mesh.updateMatrix();
+    mesh.updateMatrix();
+    const views = extraPbr?.colorMapViews;
+    const img = imageColorMap.image as { width?: number; height?: number } | undefined;
+    if (views && views.length > 0 && img?.width && img?.height) {
+      // Fotos de una hoja de vistas: cada triángulo toma la vista que mejor lo ve
+      const newGeo = applyPhotoViewsUv(
+        geometry,
+        mesh.matrix,
+        views,
+        img.width,
+        img.height,
+        Boolean(extraPbr?.colorMapZUp)
+      );
+      if (newGeo !== mesh.geometry) {
+        mesh.geometry = newGeo;
+        if (mesh.userData.outlineMesh) (mesh.userData.outlineMesh as THREE.Mesh).geometry = newGeo;
+        mesh.userData.initialPositions = new Float32Array(newGeo.attributes.position.array);
+      }
+    } else if (!geometry.attributes.uv || !geometry.userData.hasCustomUV) {
       applyBoxProjectedUv(
         geometry,
         mesh.matrix,
@@ -3955,7 +3981,7 @@ export async function executeBlenderPythonScript(
 ): Promise<ScriptExecutionResult> {
   ensurePythonArrayMethods();
   // Las imágenes de mapa de color deben estar en memoria para resolver mat.color_map de forma síncrona
-  await preloadColorMapImages();
+  await preloadColorMapImages(script);
   startBlenderRun();
 
   const startTime = performance.now();
@@ -4236,6 +4262,7 @@ export async function executeBlenderPythonScript(
     texture?: string;
     _colorMapId: string | null;
     _colorMapTile: number;
+    _colorMapViews: PhotoView[] | null;
     _baseColor: THREE.Color;
     _emissionColor: THREE.Color | null;
     _emissionStrength: number;
@@ -4646,6 +4673,7 @@ export async function executeBlenderPythonScript(
       _colorMapId: null,
       _colorMapTile: 3,
       _customImageTexture: null as THREE.Texture | null,
+      _colorMapViews: null,
       _linkedMeshes: new Set<THREE.Mesh>(),
       _sync() {
         const extraPbr: ExtendedPBRMaterialProps = {
@@ -4671,6 +4699,8 @@ export async function executeBlenderPythonScript(
             /^(CLIP|HASHED)$/i.test(String(this.blend_method || ''))
               ? Math.max(0.01, Math.min(0.99, Number((this as any).alpha_threshold ?? 0.5) || 0.5))
               : 0,
+          colorMapViews: this._colorMapViews,
+          colorMapZUp: isZUp,
         };
         this._linkedMeshes.forEach((m) => {
           applyMaterialToThreeMesh(
@@ -5161,8 +5191,23 @@ export async function executeBlenderPythonScript(
                   : catalogMatch.info.id
                 : slugifyTextureId(String(value));
               target._sync();
+              // Si no se precargó (nombre en una variable), se carga ahora y se vuelve a aplicar
+              const pendingId = target._colorMapId;
+              if (pendingId && !isColorMapLoaded(pendingId)) {
+                void ensureColorMapLoaded(pendingId).then((ok) => {
+                  if (ok && target._colorMapId === pendingId) target._sync();
+                });
+              }
             }
           }
+          return true;
+        }
+        // Fotos proyectadas: mat.color_map_views = [["x", 0, u0, v0, u1, v1, h0, h1, w0, w1], ...]
+        if (prop === 'color_map_views' || prop === 'vistas_foto') {
+          target._colorMapViews = Array.isArray(value)
+            ? (value as unknown[][]).map((v) => Array.from(v as ArrayLike<unknown>) as unknown as PhotoView)
+            : null;
+          target._sync();
           return true;
         }
         // Metros por repetición de la imagen: mat.color_map_scale = 2.5
@@ -7544,7 +7589,26 @@ export async function executeBlenderPythonScript(
         select_all: (_opts?: { action?: string }) => {},
         select_by_type: (_opts?: { type?: string }) => {},
         mode_set: (_opts?: { mode?: string }) => {},
-        shade_smooth: () => {},
+        shade_smooth: () => {
+          // Suaviza de verdad la pieza activa: une los vértices repetidos (from_pydata crea
+          // triángulos sueltos) y recalcula normales compartidas. Sin esto la piel sale facetada.
+          const mesh = currentActiveObjProxy?._threeMesh as THREE.Mesh | undefined;
+          const geo = mesh?.geometry as THREE.BufferGeometry | undefined;
+          if (!mesh || !geo?.attributes?.position) return;
+          const base = geo.clone();
+          base.deleteAttribute('normal');
+          const merged = BufferGeometryUtils.mergeVertices(base, 1e-4);
+          merged.computeVertexNormals();
+          mesh.geometry = merged;
+          const meshData = currentActiveObjProxy?._meshData || currentActiveObjProxy?.data;
+          if (meshData) {
+            meshData._threeGeometry = merged;
+            meshData._geometry = merged;
+          }
+          if (mesh.userData.outlineMesh) (mesh.userData.outlineMesh as THREE.Mesh).geometry = merged;
+          mesh.userData.initialPositions = new Float32Array(merged.attributes.position.array);
+          geo.dispose();
+        },
         shade_auto_smooth: () => {},
         shade_flat: () => {},
         origin_set: () => {},
@@ -11173,7 +11237,9 @@ export async function executeBlenderPythonScript(
         const geo = m.geometry as THREE.BufferGeometry;
         if (geo.attributes.position) {
           geo.attributes.position.needsUpdate = true;
-          geo.computeVertexNormals();
+          // Las mallas con fotos proyectadas ya traen normales suaves (y van en triángulos
+          // sueltos): recalcularlas aquí las dejaría facetadas.
+          if (!geo.userData?.normalesFijas) geo.computeVertexNormals();
           geo.computeBoundingBox();
           geo.computeBoundingSphere();
           prepareGeometryNormals(m);

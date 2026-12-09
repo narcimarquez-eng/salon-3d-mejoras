@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BufferAttribute, BufferGeometry, Matrix4, Texture } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, Texture, Vector3 } from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   TEXTURE_PRESETS,
   generateProceduralBumpTexture,
@@ -669,6 +670,8 @@ function loadOrGetThreeTexture(url: string, isSRGB: boolean = true): THREE.Textu
   tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  // Al exportar a .glb, una foto JPG se guarda como JPEG (como PNG pesaría 5-10 veces más)
+  if (/\.jpe?g$/i.test(url)) tex.userData.mimeType = 'image/jpeg';
   loadedTextureCache.set(cacheKey, tex);
   return tex;
 }
@@ -770,6 +773,8 @@ function loadThreeTextureAsync(url: string, isSRGB: boolean): Promise<THREE.Text
         loaded.wrapS = THREE.RepeatWrapping;
         loaded.wrapT = THREE.RepeatWrapping;
         loaded.anisotropy = 8;
+        // Al exportar a .glb, una foto JPG se guarda como JPEG (como PNG pesaría 5-10 veces más)
+        if (/\.jpe?g$/i.test(url)) loaded.userData.mimeType = 'image/jpeg';
         loaded.needsUpdate = true;
         loadedTextureCache.set(cacheKey, loaded);
         resolve(loaded);
@@ -862,6 +867,8 @@ export function getColorMapSet(id: string): ColorMapSet {
 
   const match = findCatalogTextureOrSubTile(id);
   if (!match) {
+    const loose = looseSets.get(slugifyTextureId(id));
+    if (loose) return loose;
     return {
       color: null,
       diffuse: null,
@@ -907,7 +914,59 @@ export function getColorMapSet(id: string): ColorMapSet {
   };
 }
 
-export async function preloadColorMapImages(): Promise<void> {
+// Imágenes sueltas en public/textures/<id>.jpg|png|webp (fotos de hojas de vistas, texturas del
+// usuario guardadas en el repo). Se usan con mat.color_map = "<id>" aunque no estén en el catálogo.
+const looseSets = new Map<string, ColorMapSet>();
+const looseFailed = new Set<string>();
+
+function texturesBaseUrl(): string {
+  const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  return `${base.endsWith('/') ? base : base + '/'}textures/`;
+}
+
+async function loadLooseSet(id: string): Promise<void> {
+  const key = slugifyTextureId(id);
+  if (looseSets.has(key) || looseFailed.has(key) || findCatalogTextureOrSubTile(key)) return;
+  for (const ext of ['jpg', 'png', 'webp']) {
+    const color = await loadThreeTextureAsync(`${texturesBaseUrl()}${key}.${ext}`, true);
+    if (color) {
+      looseSets.set(key, { color, diffuse: color, normal: null, roughness: null, metalness: null });
+      return;
+    }
+  }
+  looseFailed.add(key);
+}
+
+/** Carga una imagen pedida tarde (p. ej. con el nombre en una variable). true si ya está. */
+export async function ensureColorMapLoaded(id: string): Promise<boolean> {
+  if (isColorMapLoaded(id)) return true;
+  await loadLooseSet(id);
+  return isColorMapLoaded(id);
+}
+
+export function isColorMapLoaded(id: string): boolean {
+  if (findCatalogTextureOrSubTile(id)) return true;
+  return looseSets.has(slugifyTextureId(id));
+}
+
+/** Ids de imagen que pide un script: mat.color_map = "..." o con el nombre en una variable. */
+function colorMapIdsInScript(script: string): string[] {
+  const ids = new Set<string>();
+  const re = /\b(?:color_map|textura_imagen|imagen)\s*=\s*["']([^"']+)["']/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(script))) ids.add(m[1]);
+  const reVar = /\b(?:color_map|textura_imagen|imagen)\s*=\s*([A-Za-z_]\w*)\s*$/gm;
+  while ((m = reVar.exec(script))) {
+    const def = new RegExp(`^\\s*${m[1]}\\s*=\\s*["']([^"']+)["']`, 'm').exec(script);
+    if (def) ids.add(def[1]);
+  }
+  return [...ids];
+}
+
+export async function preloadColorMapImages(script?: string): Promise<void> {
+  if (script) {
+    await Promise.all(colorMapIdsInScript(script).map((id) => loadLooseSet(id)));
+  }
   if (typeof Image === 'undefined') return;
   const promises = BUILTIN_COLOR_MAP_TEXTURES.map(
     (item) =>
@@ -1262,6 +1321,106 @@ export async function applyPolyHavenTextureToMeshes(
     ...applied,
     mapsLoaded,
   };
+}
+
+/**
+ * Vista de una foto para proyectarla sobre un modelo: el eje por el que mira la cámara
+ * ('x', 'y' o 'z' del script), el lado (+1, -1 o 0 = los dos), el rectángulo de la imagen en
+ * píxeles (u0, v0, u1, v1; origen arriba a la izquierda) y el rectángulo que ocupa en metros
+ * del script (h0, h1 en horizontal y w0, w1 en vertical).
+ *   eje 'x' (perfil): horizontal = Y, vertical = Z
+ *   eje 'y' (frente o espalda): horizontal = X, vertical = Z
+ *   eje 'z' (cenital): horizontal = Y, vertical = X
+ *   eje 'zr' (cenital girada, con la cabeza arriba en la foto): horizontal = X, vertical = Y
+ * Un 11.º valor opcional es el peso de la vista (1 por defecto): con 1.6 en el perfil, la
+ * cenital solo gana en el lomo de verdad y la costura entre ambas sube a donde no se ve.
+ */
+export type PhotoView =
+  | [string, number, number, number, number, number, number, number, number, number]
+  | [string, number, number, number, number, number, number, number, number, number, number];
+
+/**
+ * Proyecta las vistas de una hoja de fotos sobre la geometría. Cada triángulo usa la vista que
+ * mejor lo ve (según su normal suave), así que la geometría se separa en triángulos sueltos;
+ * las normales suaves se conservan y quedan marcadas para que nadie las recalcule.
+ * Devuelve la geometría nueva (o la misma si ya estaba separada).
+ */
+export function applyPhotoViewsUv(
+  geometry: BufferGeometry,
+  matrix: Matrix4,
+  views: PhotoView[],
+  imageWidth: number,
+  imageHeight: number,
+  zUp: boolean
+): BufferGeometry {
+  let geo = geometry;
+  if (!geo.attributes.position || views.length === 0) return geo;
+  // Normales suaves: se unen los vértices que coinciden en posición y se calculan ahí, y
+  // luego se separan los triángulos (cada uno lleva el UV de su vista). Así dos triángulos
+  // vecinos comparten normal: la luz no marca facetas y, al exportar, los vértices iguales
+  // (posición, normal y UV) se vuelven a unir y el .glb pesa mucho menos.
+  if (!geo.userData?.normalesFijas) {
+    const plano = geo.index ? geo.toNonIndexed() : geo;
+    const soloPos = new BufferGeometry();
+    soloPos.setAttribute('position', plano.attributes.position.clone());
+    const unida = mergeVertices(soloPos, 1e-4);
+    unida.computeVertexNormals();
+    geo = unida.toNonIndexed();
+  }
+  const pos = geo.attributes.position;
+  const nor = geo.attributes.normal;
+  const count = pos.count;
+  const uvs = new Float32Array(count * 2);
+  const nm = new Matrix4().extractRotation(matrix);
+  const p = new Vector3();
+  const n = new Vector3();
+  const toScript = (v: Vector3): [number, number, number] => (zUp ? [v.x, -v.z, v.y] : [v.x, v.y, v.z]);
+  const axisIndex = (a: string) => (a === 'x' ? 0 : a === 'y' ? 1 : 2);
+  const rotatedTop = (a: string) => a === 'zr';
+  for (let tri = 0; tri + 2 < count; tri += 3) {
+    const avg = new Vector3();
+    for (let k = 0; k < 3; k++) avg.add(n.fromBufferAttribute(nor, tri + k).applyMatrix4(nm));
+    const ns = toScript(avg.normalize());
+    let best = -1;
+    let bestScore = -1;
+    let anyBest = 0;
+    let anyScore = -1;
+    for (let vi = 0; vi < views.length; vi++) {
+      const c = ns[axisIndex(String(views[vi][0]))];
+      const sign = Number(views[vi][1]) || 0;
+      const weight = views[vi].length > 10 ? Number(views[vi][10]) || 1 : 1;
+      const score = Math.abs(c) * weight;
+      if (score > anyScore) {
+        anyScore = score;
+        anyBest = vi;
+      }
+      if (sign !== 0 && c * sign <= 0) continue;
+      if (score > bestScore) {
+        bestScore = score;
+        best = vi;
+      }
+    }
+    const view = views[best >= 0 ? best : anyBest];
+    const ai = axisIndex(String(view[0]));
+    const rot = rotatedTop(String(view[0]));
+    const [, , u0, v0, u1, v1, h0, h1, w0, w1] = (view as unknown[]).map(Number);
+    for (let k = 0; k < 3; k++) {
+      const s = toScript(p.fromBufferAttribute(pos, tri + k).applyMatrix4(matrix));
+      let h = ai === 0 ? s[1] : ai === 1 ? s[0] : s[1];
+      let w = ai === 2 ? s[0] : s[2];
+      if (rot) {
+        h = s[0];
+        w = s[1];
+      }
+      const px = u0 + ((h - h0) / (h1 - h0 || 1)) * (u1 - u0);
+      const py = v0 + ((w - w0) / (w1 - w0 || 1)) * (v1 - v0);
+      uvs[(tri + k) * 2] = px / imageWidth;
+      uvs[(tri + k) * 2 + 1] = 1 - py / imageHeight;
+    }
+  }
+  geo.setAttribute('uv', new BufferAttribute(uvs, 2));
+  geo.userData.normalesFijas = true;
+  return geo;
 }
 
 export { TEXTURE_PRESETS };

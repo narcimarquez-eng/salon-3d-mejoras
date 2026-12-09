@@ -217,3 +217,9 @@ humano cerrado con profundidad por partes, le busca la cara, le pone botas, un e
   alfa) y opcionalmente las reduce; úsalo tras exportar modelos con texturas de imagen.
 - Modelos de más de 2–3 m en metros reales: lanza la captura con `VISTA_ZOOM=5` (la vista de la
   app pone la cámara a distancia fija y quedaría dentro del modelo).
+- `scripts/preparar_hoja_fotos.py` — prepara una hoja de vistas para proyectarla como piel
+  (`mat.color_map_views`). Ejemplos: `tiburon_patas/`, `monstruo_cuadrupedo/`, `pony/`.
+- `scripts/optimizar_juego_draco.mjs` — junta por material, pasa PNG a JPEG de 512 px y, con un
+  tercer argumento `1`, comprime con Draco (personajes y criaturas hechos desde hojas de vistas).
+- `scripts/atlas_vistas.py` — junta solo las vistas usadas en una textura pequeña (1024 px,
+  ~120 KB) para modelos de juego. Ejemplo: `lobo_acorazado/`.
