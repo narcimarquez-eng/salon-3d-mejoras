@@ -149,6 +149,21 @@ const IGLESIA_GRANADA_TEXTURAS = [
 /**
  * Catálogo oficial integrado con las 9 láminas/mosaicos subidos + sets PBR existentes.
  */
+/** Texturas del burro de carga en public/textures/<id>_diff_1k.jpg: [id, nombre] */
+const BURRO_TEXTURAS: Array<[string, string]> = [
+  ['burro_pelaje', 'pelaje'],
+  ['burro_barriga', 'pelaje claro'],
+  ['burro_hocico', 'hocico'],
+  ['burro_crin', 'crin oscura'],
+  ['burro_madera', 'madera de las cajas'],
+  ['burro_cuerda', 'cuerda'],
+  ['burro_saco', 'saco de arpillera'],
+  ['burro_manta_verde', 'manta verde'],
+  ['burro_manta_gris', 'manta gris'],
+  ['burro_cuero', 'cuero'],
+  ['burro_metal', 'metal de las sartenes'],
+];
+
 export const BUILTIN_COLOR_MAP_TEXTURES: ColorMapTextureInfo[] = [
   // ============================================================================
   // 1. LOS 3 MOSAICOS Y MURALES ARQUITECTÓNICOS COMPLETOS (FULL-BLEED MOSAICS)
@@ -470,6 +485,21 @@ export const BUILTIN_COLOR_MAP_TEXTURES: ColorMapTextureInfo[] = [
     gridLayout: 'Seamless 1:1 PBR (Difuso + Normal + Rugosidad)',
     description: 'Tejado de arcilla cocida con mapas PBR de normales y rugosidad.',
   },
+  // Burro de carga: recortes de la hoja de vistas del usuario (burro/hacer_texturas_desde_foto.py),
+  // repetibles sin costuras. Uso: mat.color_map = "burro_pelaje"
+  ...BURRO_TEXTURAS.map(
+    (t): ColorMapTextureInfo => ({
+      id: t[0],
+      name: `Burro: ${t[1]}`,
+      url: `/textures/${t[0]}_diff_1k.jpg`,
+      license: 'Foto del usuario',
+      source: 'builtin',
+      kind: 'pbr',
+      isMosaic: false,
+      gridLayout: 'Seamless 1:1 (solo color)',
+      description: `Textura del burro de carga (${t[1]}) recortada de la foto del usuario.`,
+    })
+  ),
   // Iglesia de Nuestra Señora de la Granada (Moguer): recortes enderezados de fotos del usuario
   // (iglesia_granada/hacer_texturas.py). Se proyectan con UV propias desde el script.
   ...IGLESIA_GRANADA_TEXTURAS.map(

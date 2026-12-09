@@ -14,3 +14,10 @@ Mapas incluidos: color (diffuse), normal (OpenGL) y rugosidad, en 1K (1024 × 10
 | Archivo(s) | Id en Python | Origen |
 |---|---|---|
 | `bronce_platero_diff_1k.jpg`, `bronce_platero_nor_gl_1k.jpg`, `bronce_platero_rough_1k.jpg` | `bronce_platero` | Recorte del costado de la estatua de bronce de Platero (Moguer), fotografiada por el usuario. Se quitó el degradado de luz y se hizo repetible; el relieve y la rugosidad salen de la luminosidad. |
+## Texturas del burro de carga (`burro_*`)
+
+Recortadas de la hoja de vistas del burro que subió el usuario (`burro/app/hoja_burro_sin_cola.png`)
+con `burro/hacer_texturas_desde_foto.py`: cada recorte se amplía a 512 × 512 y se mezcla con su copia
+desplazada media baldosa para que se repita sin costuras. Ids: `burro_pelaje`, `burro_barriga`,
+`burro_hocico`, `burro_crin`, `burro_madera`, `burro_cuerda`, `burro_saco`, `burro_manta_verde`,
+`burro_manta_gris`, `burro_cuero`, `burro_metal`.
