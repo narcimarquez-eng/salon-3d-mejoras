@@ -224,7 +224,7 @@ m_pata = material_foto("LG_Patas", [V_PERFIL, V_FRENTE, V_ESPALDA])
 # Perfil: [px, arriba, abajo] (sin orejas; entre las patas, la línea del pecho y la barriga)
 PERFIL = [
     [392, 228, 231], [400, 222, 242], [408, 218, 249], [416, 213, 252], [424, 208, 270],
-    [432, 202, 276], [440, 184, 276], [448, 173, 272], [456, 166, 267], [464, 160, 264],
+    [432, 202, 276], [440, 204, 236], [448, 186, 248], [456, 170, 257], [464, 160, 264],
     [472, 158, 264], [480, 158, 266], [488, 159, 275], [496, 160, 285], [504, 162, 292],
     [512, 163, 303], [520, 163, 306], [528, 162, 312], [536, 160, 319], [544, 156, 327],
     [552, 153, 333], [560, 153, 341], [568, 157, 348], [576, 158, 356], [584, 158, 361],
@@ -242,54 +242,83 @@ CENITAL = [
     [424, 60], [444, 64], [474, 66], [494, 66], [514, 64], [524, 60], [532, 50], [540, 34],
 ]
 
-def seccion(y):
+def seccion(y, tabla=PERFIL, ancho=1.0, margen=MARGEN_PX):
     px = (y - Y_HOCICO) / ESC + 392
     # El pelo del borde de las fotos es ralo y claro: el cuerpo queda unos px por dentro de la
     # silueta para que la costura entre perfil y cenital caiga en pelo tupido
-    top = z_de(interp(PERFIL, px, 1) + MARGEN_PX)
-    bot = z_de(interp(PERFIL, px, 2) - MARGEN_PX * 0.5)
+    top = z_de(interp(tabla, px, 1) + margen)
+    bot = z_de(interp(tabla, px, 2) - margen * 0.5)
     fila = 34 + (px - 392) * K_CEN
-    hw = (interp(CENITAL, fila, 1) - MARGEN_PX) / K_CEN * ESC
+    hw = (interp(CENITAL, fila, 1) * ancho - margen) / K_CEN * ESC
     if hw < 0.006:
         hw = 0.006
     zc = bot + (top - bot) * 0.5
     return [zc, top - zc, zc - bot, hw]
 
-Y0 = y_de(392)
-Y1 = y_de(925)
-NS = 64
-NT = 24
-verts = []
-for i in range(NS + 1):
-    t = i / NS
-    y = Y0 + (Y1 - Y0) * t
-    q = seccion(y)
-    for k in range(NT):
-        ang = 2 * math.pi * k / NT
-        c = math.cos(ang)
-        sn = math.sin(ang)
-        if sn >= 0:
-            z = q[0] + math.pow(sn, 0.8) * q[1]
-        else:
-            z = q[0] - math.pow(-sn, 0.85) * q[2]
-        x = c * q[3] * (1.0 - 0.10 * sn)
-        if abs(c) > 0.0:
-            x = x * math.pow(abs(c), -0.15)
-        verts.append((x, y, z))
-caras = []
-for i in range(NS):
+def pieza(nombre, px0, px1, mat, tabla=PERFIL, ancho=1.0, margen=MARGEN_PX, NS=64, NT=24, cuadrado=0.15):
+    # Tubo cerrado cuyo contorno sale del perfil (arriba/abajo) y de la cenital (ancho).
+    # cuadrado: 0.15 = sección redondeada; 0.4 = más de caja (cráneo, hocico)
+    Y0 = y_de(px0)
+    Y1 = y_de(px1)
+    verts = []
+    for i in range(NS + 1):
+        y = Y0 + (Y1 - Y0) * i / NS
+        q = seccion(y, tabla, ancho, margen)
+        for k in range(NT):
+            ang = 2 * math.pi * k / NT
+            c = math.cos(ang)
+            sn = math.sin(ang)
+            if sn >= 0:
+                z = q[0] + math.pow(sn, 0.8 - cuadrado * 0.6) * q[1]
+            else:
+                z = q[0] - math.pow(-sn, 0.85 - cuadrado * 0.6) * q[2]
+            x = c * q[3] * (1.0 - 0.10 * sn)
+            if abs(c) > 0.0:
+                x = x * math.pow(abs(c), -cuadrado)
+            verts.append((x, y, z))
+    caras = []
+    for i in range(NS):
+        for k in range(NT):
+            k2 = (k + 1) % NT
+            caras.append((i * NT + k, (i + 1) * NT + k, (i + 1) * NT + k2, i * NT + k2))
+    ip = len(verts)
+    verts.append((0.0, Y0 - 0.004, seccion(Y0, tabla, ancho, margen)[0]))
+    iq = len(verts)
+    verts.append((0.0, Y1 + 0.004, seccion(Y1, tabla, ancho, margen)[0]))
     for k in range(NT):
         k2 = (k + 1) % NT
-        caras.append((i * NT + k, (i + 1) * NT + k, (i + 1) * NT + k2, i * NT + k2))
-ip = len(verts)
-verts.append((0.0, Y0 - 0.006, seccion(Y0)[0]))
-iq = len(verts)
-verts.append((0.0, Y1 + 0.01, seccion(Y1)[0]))
-for k in range(NT):
-    k2 = (k + 1) % NT
-    caras.append((ip, k2, k))
-    caras.append((iq, NS * NT + k, NS * NT + k2))
-malla("LG_Cuerpo", verts, caras, m_piel)
+        caras.append((ip, k2, k))
+        caras.append((iq, NS * NT + k, NS * NT + k2))
+    return malla(nombre, verts, caras, mat)
+
+# Cráneo, cuello, tronco y grupa (el hocico y la mandíbula van aparte: la boca está abierta)
+pieza("LG_Cuerpo", 440, 925, m_piel, NS=62)
+
+# ==========================================
+# 2b. CABEZA: hocico, mandíbula y boca abierta (medidos en el perfil ampliado)
+# ==========================================
+# Hocico y mandíbula: la foto de frente solo para la punta (en la caña del hocico, que sube en
+# cuesta, salía estirada y con costura); el resto, perfil y cenital como el cuerpo
+m_cabeza = material_foto("LG_Cabeza", [V_PERFIL, V_CENITAL, vista("y", -1, V_FRENTE[2], V_FRENTE[3], V_FRENTE[4], V_FRENTE[5],
+                                       V_FRENTE[6], V_FRENTE[7], V_FRENTE[8], V_FRENTE[9], 0.55)])
+# Hocico (mandíbula de arriba): [px, arriba, labio de arriba]
+HOCICO = [[392, 224, 236], [400, 218, 240], [410, 214, 242], [420, 211, 242], [430, 206, 241],
+          [440, 196, 240], [450, 186, 239], [460, 172, 238], [470, 164, 240]]
+pieza("LG_Hocico", 393, 462, m_cabeza, HOCICO, ancho=0.9, margen=2.0, NS=24, NT=32, cuadrado=0.25)
+# Mandíbula de abajo: [px, labio de abajo, borde de abajo]
+MANDIBULA = [[417, 262, 268], [425, 261, 274], [435, 259, 276], [445, 256, 274], [455, 251, 270],
+             [465, 245, 266], [478, 240, 262]]
+pieza("LG_Mandibula", 418, 478, m_cabeza, MANDIBULA, ancho=0.72, margen=1.0, NS=14, NT=24, cuadrado=0.3)
+# Boca por dentro (encías y lengua oscuras) entre las dos mandíbulas
+m_boca = material("LG_Boca", (0.11, 0.025, 0.03, 1.0), 0.55)
+BOCA = [[422, 240, 262], [440, 238, 259], [455, 237, 252], [466, 238, 244]]
+pieza("LG_Boca", 423, 466, m_boca, BOCA, ancho=0.5, margen=0.0, NS=8, NT=14, cuadrado=0.2)
+# Colmillos (arriba y abajo, a cada lado)
+m_diente = material("LG_Diente", (0.86, 0.82, 0.72, 1.0), 0.35)
+for lado in [-1, 1]:
+    xc = lado * 0.016
+    cono("LG_Colmillo_Arr_" + str(lado), (xc, y_de(424), z_de(248)), 0.0055, 0.0005, 0.03, m_diente, vertices=6, rot=(math.pi, 0, 0))
+    cono("LG_Colmillo_Ab_" + str(lado), (xc * 0.85, y_de(421), z_de(257)), 0.005, 0.0005, 0.024, m_diente, vertices=6)
 
 # ==========================================
 # 3. OREJAS (perfil: base en la columna 515, punta en la fila 134; frente: puntas a ±0,15 m)

@@ -532,3 +532,16 @@ Mira el script más parecido antes de empezar uno nuevo:
   conservando la foto, el esqueleto y las animaciones (1,26 MB; 0,36 MB con Draco).
 - En el visor, `frameModel(m, dir)` usa ejes de three.js (Y arriba): lado [1,0.2,0],
   frente del panel [0,0.15,1].
+
+### Lobo gris: la cabeza "muy rara" del script
+
+- **Una boca abierta pintada sobre un tubo cerrado no funciona.** La foto de perfil trae la
+  boca abierta; proyectada sobre una cabeza maciza se veía como una mancha, con el ojo de
+  perfil asomando encima del hocico. Arreglo: piezas aparte con su propia tabla de perfil
+  (`pieza(nombre, px0, px1, mat, TABLA, ancho, margen)`): hocico (mandíbula superior),
+  mandíbula inferior, boca oscura de color liso entre las dos y colmillos en cono.
+- El cuerpo se afila dentro del hocico (empieza en px 440) para que no asome por encima.
+- En el material de la cabeza baja el peso de la vista de frente (0,55): si no, la frente
+  coge la foto frontal y deja una costura al lado del ojo.
+- El rig de cuadrúpedo mueve las piezas nuevas con la cabeza sin tocar nada (Walk y Bite
+  comprobados).
