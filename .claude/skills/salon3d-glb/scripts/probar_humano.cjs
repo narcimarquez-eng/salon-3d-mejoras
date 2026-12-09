@@ -44,6 +44,12 @@ const ANIM = process.env.ANIM || '';
   const container = page.getByTestId('human-panel');
   await container.waitFor({ timeout: 30000 });
 
+  // FREEFORM=1: "✨ Construcción Libre" (molde generado solo desde las fotos, sin molde humano)
+  if (process.env.FREEFORM === '1') {
+    await container.getByTestId('mode-freeform-photos-btn').click();
+    await page.waitForTimeout(400);
+  }
+
   const inputs = container.locator('input[type="file"]');
   const nInputs = await inputs.count();
   if (nInputs < 1) throw new Error('No se ha encontrado el panel "Humano desde imágenes".');
@@ -108,7 +114,9 @@ const ANIM = process.env.ANIM || '';
     ['side', [1, 0.12, 0]],
     ['back', [0, 0.12, -1]],
   ];
-  for (const [nombre, dir] of vistas) {
+  const hayVisor = await page.evaluate(() => !!window.celshadeViewer);
+  if (!hayVisor) console.log('  Aviso: la app no expone window.celshadeViewer; se omiten las capturas.');
+  for (const [nombre, dir] of hayVisor ? vistas : []) {
     await page.evaluate(
       ([d]) => window.celshadeViewer.frameModel(1.2, d),
       [dir]
@@ -124,7 +132,7 @@ const ANIM = process.env.ANIM || '';
   if (glbOut) {
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 180000 }),
-      container.getByRole('button', { name: /Descargar \.glb/ }).click(),
+      container.getByRole('button', { name: /Descargar \.GLB Completo/i }).click(),
     ]);
     await download.saveAs(path.resolve(glbOut));
     const size = fs.statSync(path.resolve(glbOut)).size;
