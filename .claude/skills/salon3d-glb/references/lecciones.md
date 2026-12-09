@@ -595,3 +595,21 @@ Mira el script más parecido antes de empezar uno nuevo:
 - Las patas de atrás van en tres tramos (cadera→rodilla→corvejón→pie largo) para que salgan
   las patas de salto.
 - Pendiente: los bordes rotos de las orejas no se modelan y los pinchos salen algo más claros.
+
+## Ñu de las astas (`nu/`)
+
+- Misma receta que el carnero (perfil, cenital, frente y espalda proyectados; ESC 0,003,
+  K_CEN 0,92). Astas ramificadas como tubos: una viga y tres candiles medidos a la vez en el
+  frente (ancho y alto), el perfil (largo) y la cenital (puntas que se curvan hacia atrás).
+  Color liso muy oscuro (0,09): con la luz de la app un marrón medio sale casi beige.
+- La crin y la cola son láminas (`aleta3d`) con solo la foto del perfil. Una barba en lámina
+  bajo el cuello se veía como una repisa clara: mejor dejar la piel del propio cuello.
+- **Con mucho pelo colgando (barba, crin) baja el contorno por dentro de los mechones**: el
+  fondo blanco entre los pelos se proyecta como dientes de sierra en la piel.
+- **Animar con astas o cuernos altos**: el esqueleto de cuadrúpedo pone el vientre al 44 % de
+  la altura total, y las astas lo subían hasta el pecho, que se unía a las patas delanteras y
+  se estiraba como una cuña al andar. Ahora `animateQuadruped.ts` mide la altura sin las
+  piezas que se llaman cuerno/asta/candil/horn/antler (`topY` en `computeCreatureRig`): pon
+  esos nombres a las piezas.
+- Las rayas de la piel, vistas muy de lado donde cambia la proyección, pueden parecer
+  dientes; si no son blancas, son la propia textura estirada.

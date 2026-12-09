@@ -30,6 +30,8 @@ const IGNORED = /suelo|floor|ground|pedestal|grid|helper/i;
 /** Piezas que son alas (por su nombre): no cuentan para medir el tronco. */
 const WING = /(^|[^a-z])(ala|alas|wing|wings)([^a-z]|$)|_ala_|_ala$/i;
 /** Armas y objetos en la mano (por su nombre): van rígidos con la mano, sin deformarse. */
+/** Cuernos y astas (por su nombre): no cuentan para medir la altura del lomo. */
+const HORN = /(^|[^a-z])(cuerno|cuernos|asta|astas|candil|candiles|horn|horns|antler|antlers)([^a-z]|$)/i;
 const PROP = /arco|bow|espada|sword|escudo|shield|hacha|axe|lanza|spear|arma|weapon|baston|bastón|staff|cayado|daga|dagger|maza|mace/i;
 
 function pickMaterial(mesh: THREE.Mesh): THREE.Material | THREE.Material[] {
@@ -39,7 +41,7 @@ function pickMaterial(mesh: THREE.Mesh): THREE.Material | THREE.Material[] {
   return orig && (orig as THREE.Material).isMaterial ? orig : mesh.material;
 }
 
-type Part = { geo: THREE.BufferGeometry; mat: THREE.Material | THREE.Material[]; name: string; wing?: boolean; prop?: boolean };
+type Part = { geo: THREE.BufferGeometry; mat: THREE.Material | THREE.Material[]; name: string; wing?: boolean; prop?: boolean; horn?: boolean };
 
 /** Junta las piezas del visor en el mundo, une las de igual material y pone los pies en el suelo. */
 function collectParts(root: THREE.Object3D, facing: number): { parts: Part[]; box: THREE.Box3; total: number } {
@@ -61,7 +63,7 @@ function collectParts(root: THREE.Object3D, facing: number): { parts: Part[]; bo
     }
     geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(turn, m.matrixWorld));
     const name = m.name || `Pieza_${parts.length}`;
-    parts.push({ geo, mat: pickMaterial(m), name, wing: WING.test(name), prop: PROP.test(name) });
+    parts.push({ geo, mat: pickMaterial(m), name, wing: WING.test(name), prop: PROP.test(name), horn: HORN.test(name) });
   });
   if (parts.length === 0) throw new Error('No hay ninguna malla en el visor para animar.');
 
@@ -99,7 +101,7 @@ function collectParts(root: THREE.Object3D, facing: number): { parts: Part[]; bo
       return g;
     });
     const one = mergeGeometries(geos, false);
-    if (one) merged.push({ geo: one, mat: list[0].mat, name: list[0].name, wing: list.every((p) => p.wing) });
+    if (one) merged.push({ geo: one, mat: list[0].mat, name: list[0].name, wing: list.every((p) => p.wing), horn: list.every((p) => p.horn) });
     else merged.push(...list);
   }
   parts.length = 0;
@@ -160,8 +162,21 @@ export async function rigQuadrupedFromObject(
   // Alas solo si el modelo tiene piezas de ala: sin ellas, unas hombreras anchas o los
   // cuernos se tomaban por alas y salía un esqueleto de dragón.
   const hasWingParts = parts.some((p) => p.wing);
-  const built = computeCreatureRig(all, { bodyHalfWidth, allowWings: hasWingParts });
-  const height = Math.max(1e-6, box.max.y - box.min.y);
+  // Altura del lomo sin cuernos ni astas (piezas con ese nombre): unas astas altas no deben
+  // mover el vientre ni el alcance de los pesos.
+  let bodyTopY: number | undefined;
+  if (parts.some((p) => p.horn) && parts.some((p) => !p.horn)) {
+    let top = -Infinity;
+    for (const p of parts) {
+      if (p.horn) continue;
+      const a = p.geo.attributes.position.array as Float32Array;
+      for (let i = 1; i < a.length; i += 3) if (a[i] > top) top = a[i];
+    }
+    if (Number.isFinite(top)) bodyTopY = top;
+  }
+  const built = computeCreatureRig(all, { bodyHalfWidth, allowWings: hasWingParts, topY: bodyTopY });
+  // (las piezas ya tienen los pies en y = 0)
+  const height = Math.max(1e-6, bodyTopY ?? box.max.y - box.min.y);
 
   const { root: rootBone, bones } = createSkeletonBones(built.rig);
   const skeleton = new THREE.Skeleton(bones);

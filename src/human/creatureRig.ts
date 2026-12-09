@@ -200,6 +200,12 @@ export interface CreatureRigOptions {
   bodyHalfWidth?: number;
   /** false: nunca alas (el modelo no tiene piezas de ala; placas anchas o cuernos no lo son). */
   allowWings?: boolean;
+  /**
+   * Altura del lomo sin cuernos ni astas. Si no se da, se toma el punto más alto de la malla, y
+   * unas astas altas subían el vientre (44 % de la altura) hasta el pecho: el pecho se unía a
+   * las patas delanteras y se estiraba al andar.
+   */
+  topY?: number;
 }
 
 export function computeCreatureRig(positions: Float32Array, opts: CreatureRigOptions = {}): CreatureRigResult {
@@ -212,7 +218,7 @@ export function computeCreatureRig(positions: Float32Array, opts: CreatureRigOpt
   }
   const axisX = 0.5 * (minX + maxX);
   const groundY = minY;
-  const topY = maxY;
+  const topY = opts.topY !== undefined && opts.topY > minY && opts.topY < maxY ? opts.topY : maxY;
   const H = Math.max(1e-6, topY - groundY);
 
   const NB = 56;
