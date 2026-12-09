@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   downloadBytesReliably,
   triggerAnchorDownload,
@@ -287,7 +288,205 @@ function shouldStripObjectFromExport(o: THREE.Object3D): boolean {
 }
 
 /** Copia lista para exportar: materiales restaurados y convertidos a glTF 2.0, texturas seguras. */
-function prepareObjectForGLTFExport(root: THREE.Object3D): THREE.Object3D {
+/**
+ * Firma de un material ya normalizado para glTF. Dos mallas con la misma firma
+ * se ven exactamente igual, así que pueden fundirse en una sola malla con un
+ * único material. Las texturas se comparan por instancia: el motor de Blender
+ * Python cachea las procedurales, así que las piezas que comparten patrón
+ * comparten también el objeto THREE.Texture.
+ */
+function materialSignatureForMerge(mat: THREE.Material | null | undefined): string | null {
+  if (!mat) return null;
+  const m = mat as THREE.MeshPhysicalMaterial & Record<string, unknown>;
+  const isStd = (m as THREE.MeshStandardMaterial).isMeshStandardMaterial;
+  const isPhys = (m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial;
+  if (!isStd && !isPhys) return null;
+  if (!m.color) return null;
+
+  const tex = (t: unknown): string => {
+    const texture = t as THREE.Texture | null | undefined;
+    if (!texture || !texture.isTexture) return '-';
+    return [
+      texture.uuid,
+      texture.repeat.x,
+      texture.repeat.y,
+      texture.offset.x,
+      texture.offset.y,
+      texture.rotation,
+      texture.wrapS,
+      texture.wrapT,
+      texture.colorSpace,
+      texture.flipY ? 1 : 0,
+      texture.channel,
+    ].join(',');
+  };
+  const num = (v: unknown, def = 0): number => Math.round((typeof v === 'number' ? v : def) * 1000);
+
+  const parts: Array<string | number> = [
+    m.type,
+    m.color.getHex(),
+    num(m.roughness, 1),
+    num(m.metalness, 0),
+    m.emissive ? m.emissive.getHex() : 0,
+    num(m.emissiveIntensity, 1),
+    num(m.opacity, 1),
+    m.transparent ? 1 : 0,
+    num(m.alphaTest, 0),
+    m.side,
+    m.shadowSide ?? -1,
+    m.flatShading ? 1 : 0,
+    m.vertexColors ? 1 : 0,
+    m.depthWrite ? 1 : 0,
+    m.wireframe ? 1 : 0,
+    m.toneMapped ? 1 : 0,
+    num(m.normalScale ? m.normalScale.x : 1, 1),
+    num(m.aoMapIntensity, 1),
+    tex(m.map),
+    tex(m.normalMap),
+    tex(m.roughnessMap),
+    tex(m.metalnessMap),
+    tex(m.emissiveMap),
+    tex(m.aoMap),
+    tex(m.alphaMap),
+  ];
+
+  if (isPhys) {
+    parts.push(
+      num(m.clearcoat, 0),
+      num(m.clearcoatRoughness, 0),
+      num(m.transmission, 0),
+      num(m.ior, 1.5),
+      num(m.thickness, 0),
+      num(m.sheen, 0),
+      m.sheenColor ? m.sheenColor.getHex() : 0,
+      num(m.sheenRoughness, 1),
+      num(m.iridescence, 0),
+      num(m.anisotropy, 0),
+      num(m.anisotropyRotation, 0),
+      num(m.specularIntensity, 1),
+      m.specularColor ? m.specularColor.getHex() : 0xffffff,
+      m.attenuationColor ? m.attenuationColor.getHex() : 0xffffff,
+      num(m.attenuationDistance, 0)
+    );
+  }
+  return parts.join('|');
+}
+
+/**
+ * Funde las mallas estáticas que comparten material en una por grupo. Las
+ * escenas de Blender Python llegan con una malla y un material por pieza (miles
+ * en un edificio), y GLTFExporter escribe un material glTF por instancia: sin
+ * esto el .glb sale enorme y con miles de llamadas de dibujo.
+ *
+ * Nunca toca mallas con esqueleto, con morph targets, con varios materiales,
+ * con hijos colgando o que sean destino de alguna animación.
+ */
+function mergeStaticMeshesForExport(root: THREE.Object3D, animatedNames: Set<string>): number {
+  let fused = 0;
+  try {
+    root.updateMatrixWorld(true);
+    const rootInverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const groups = new Map<string, THREE.Mesh[]>();
+
+    root.traverse((o) => {
+      if (o === root) return;
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) return;
+      if (mesh.morphTargetInfluences && mesh.morphTargetInfluences.length > 0) return;
+      if (Array.isArray(mesh.material)) return;
+      if (mesh.children.length > 0) return;
+      if (mesh.name && animatedNames.has(mesh.name)) return;
+      const geo = mesh.geometry;
+      if (!geo || !geo.attributes.position || geo.attributes.position.count === 0) return;
+      if (geo.morphAttributes && Object.keys(geo.morphAttributes).length > 0) return;
+      const sig = materialSignatureForMerge(mesh.material as THREE.Material);
+      if (sig === null) return;
+      const list = groups.get(sig);
+      if (list) list.push(mesh);
+      else groups.set(sig, [mesh]);
+    });
+
+    let index = 0;
+    groups.forEach((list) => {
+      if (list.length < 2) return;
+      try {
+        // Solo los atributos que tienen TODAS las mallas del grupo: mergeGeometries falla si falta alguno.
+        const common = new Set(Object.keys(list[0].geometry.attributes));
+        for (let i = 1; i < list.length; i++) {
+          const attrs = list[i].geometry.attributes;
+          for (const name of Array.from(common)) {
+            if (!(name in attrs)) common.delete(name);
+          }
+        }
+        if (!common.has('position')) return;
+
+        const geometries: THREE.BufferGeometry[] = [];
+        for (const mesh of list) {
+          const geo = mesh.geometry.index
+            ? mesh.geometry.toNonIndexed()
+            : mesh.geometry.clone();
+          for (const name of Object.keys(geo.attributes)) {
+            if (!common.has(name)) geo.deleteAttribute(name);
+          }
+          if (!geo.attributes.normal) geo.computeVertexNormals();
+          geo.morphAttributes = {};
+          geo.applyMatrix4(
+            new THREE.Matrix4().multiplyMatrices(rootInverse, mesh.matrixWorld)
+          );
+          geometries.push(geo);
+        }
+
+        let merged = mergeGeometries(geometries, false);
+        for (const geo of geometries) geo.dispose();
+        if (!merged || !merged.attributes.position) return;
+
+        // Indexar y soldar vértices repetidos: una caja pasa de 36 vértices a 24.
+        try {
+          const indexed = mergeVertices(merged, 1e-4);
+          if (indexed && indexed.attributes.position && indexed.index) {
+            merged.dispose();
+            merged = indexed;
+          }
+        } catch (weldErr) {
+          console.warn('Soldadura de vértices omitida:', weldErr);
+        }
+
+        for (const mesh of list) mesh.removeFromParent();
+        const combined = new THREE.Mesh(merged, list[0].material as THREE.Material);
+        combined.name = `Fusion_${index}_${list.length}piezas`;
+        combined.castShadow = list[0].castShadow;
+        combined.receiveShadow = list[0].receiveShadow;
+        combined.frustumCulled = true;
+        root.add(combined);
+        fused += list.length;
+        index++;
+      } catch (groupErr) {
+        console.warn('Grupo de material sin fundir:', groupErr);
+      }
+    });
+  } catch (rootErr) {
+    console.warn('Fusión por material omitida por seguridad:', rootErr);
+  }
+  return fused;
+}
+
+/** Nombres de nodo a los que apunta alguna pista de animación. */
+function animatedNodeNames(animations: THREE.AnimationClip[]): Set<string> {
+  const names = new Set<string>();
+  for (const clip of animations ?? []) {
+    for (const track of clip?.tracks ?? []) {
+      const dot = track.name.indexOf('.');
+      names.add(dot > 0 ? track.name.slice(0, dot) : track.name);
+    }
+  }
+  return names;
+}
+
+function prepareObjectForGLTFExport(
+  root: THREE.Object3D,
+  animatedNames: Set<string> = new Set()
+): THREE.Object3D {
   const copy = hasSkinOrBones(root) ? SkeletonUtils.clone(root) : root.clone(true);
 
   copy.traverse((o) => {
@@ -368,6 +567,10 @@ function prepareObjectForGLTFExport(root: THREE.Object3D): THREE.Object3D {
     }
   });
 
+  // Fundir por material DESPUÉS de normalizar: así la firma mira el material
+  // final que va a ir al .glb, no el del visor.
+  mergeStaticMeshesForExport(copy, animatedNames);
+
   return copy;
 }
 
@@ -413,7 +616,7 @@ export function exportHumanToGLBBytes(
 ): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     try {
-      const prepared = prepareObjectForGLTFExport(object);
+      const prepared = prepareObjectForGLTFExport(object, animatedNodeNames(animations));
       const validAnimations = filterValidAnimations(prepared, animations);
       const exporter = new GLTFExporter();
       exporter.parse(
