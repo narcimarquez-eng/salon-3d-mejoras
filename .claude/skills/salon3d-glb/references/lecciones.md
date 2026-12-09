@@ -581,3 +581,17 @@ Mira el script más parecido antes de empezar uno nuevo:
 - Las dos patas traseras están en sitios distintos del perfil (una adelantada y otra
   atrasada): cada lado se pone en la suya y la proyección del perfil acierta en las dos.
 - 15.836 triángulos, 0,71 MB quieto; 1,25 MB animado con las 11 animaciones de cuadrúpedo.
+
+## Conejo de las espinas (`conejo/`)
+
+- Misma receta que el oso y el carnero: hoja de 5 vistas → atlas (`conejo_espinas_atlas.jpg`),
+  cuerpo con `pieza()` desde PERFIL y CENITAL, hocico, mandíbula, boca oscura, colmillos,
+  pinchos curvos y garras aparte.
+- **El motor no junta listas con `+`**: `verts = frente + atras` deja la lista vacía y la oreja
+  no aparecía. Hay que añadir con bucles (`for v in frente: verts.append(v)`).
+- Orejas largas como **hoja**: se mide la oreja del perfil fila a fila (columna delantera y
+  trasera) y se da un ancho lateral por fila (OREJA_X); se crean la cara de delante, la de
+  detrás y los bordes. Material con perfil, frente (peso 1.2) y espalda.
+- Las patas de atrás van en tres tramos (cadera→rodilla→corvejón→pie largo) para que salgan
+  las patas de salto.
+- Pendiente: los bordes rotos de las orejas no se modelan y los pinchos salen algo más claros.
