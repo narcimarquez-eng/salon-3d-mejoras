@@ -671,3 +671,14 @@ Mira el script más parecido antes de empezar uno nuevo:
     de 14 px hacia dentro): sin paredes gruesas, que de lado cogían la foto de frente estirada.
   - Mano que agarra la vara: quitarla del relieve y hacer un puño de verdad (`puno` de
     `orco_hacha`: palma hacia la muñeca, cuatro dedos rodeando la vara y pulgar encima).
+
+## Orco arquero desde mapa de profundidad (`orco_arquero/`)
+
+- Mismo método que el chamán, con la calibración gris → metros calculada dentro de
+  `generar_relieve.py` (ajuste lineal contra el perfil en cada hoja: los números cambian de
+  una hoja a otra, no se pueden copiar). Ejes de la hoja con el truco del espejo: CB por
+  máximo solape de la espalda reflejada con el frente; CY1 igual entre los dos perfiles.
+- El arco venía suelto al lado del personaje: se pone en la mano DERECHA (la app espera el arco ahí: hueso "Bow", disparo y flecha propios; plano Y-Z, cuerda
+  atrás) como relieve fino en su plano (`relieve_arco`, cada 3 px, grueso por inflado de la
+  silueta) con la foto del arco proyectada por el eje X, y la mano abierta se cambia por un
+  puño (`puno`) sobre el agarre. Escalado a 0,85 para que no toque el suelo.
