@@ -321,12 +321,45 @@ for lado in [-1, 1]:
     cono("LG_Colmillo_Ab_" + str(lado), (xc * 0.85, y_de(421), z_de(257)), 0.005, 0.0005, 0.024, m_diente, vertices=6)
 
 # ==========================================
-# 3. OREJAS (perfil: base en la columna 515, punta en la fila 134; frente: puntas a ±0,15 m)
+# 3. OREJAS, medidas en la foto (se usa la oreja cercana del perfil, que es la que se proyecta):
+#    perfil: punta en (531, 134); en la fila 172 va de la columna 497 a la 541.
+#    frente: puntas en las columnas 120 y 263 (fila 136); en la fila 165 cada oreja mide unos
+#    35 px de ancho con el centro a ±50 px del eje. Forma de cono aplastado y con el frente
+#    hundido como un cuenco; la base queda metida en la cabeza. (Antes se aplastaban con
+#    obj.scale, que escala desde el origen del mundo y las llevaba 17 cm hacia el cuello.)
 # ==========================================
+def oreja(nombre, lado, mat, n=16, anillos=9):
+    base = p(520, 184, lado * 0.088)
+    punta = p(531, 134, lado * 0.150)
+    t = unit(restar(punta, base))
+    a = unit(cruz(t, [1.0, 0.0, 0.0]))   # casi +Y: hacia la nuca
+    b = cruz(t, a)                       # de lado
+    verts = []
+    caras = []
+    for i in range(anillos):
+        f = i / (anillos - 1.0)
+        c = sumar(base, por(restar(punta, base), f))
+        ry = 0.058 * (1.0 - 0.97 * f) ** 0.55
+        rl = 0.056 * (1.0 - 0.97 * f) ** 0.5
+        hondo = 0.8 * math.sin(math.pi * min(1.0, f * 1.15)) if f > 0.25 else 0.0
+        for k in range(n):
+            ang = 2 * math.pi * k / n
+            cy = math.cos(ang)
+            if cy < 0:
+                cy = cy * (1.0 - hondo * (-cy))   # el frente se mete hacia dentro: cuenco
+            verts.append(sumar(c, sumar(por(a, cy * ry), por(b, math.sin(ang) * rl))))
+    for i in range(anillos - 1):
+        for k in range(n):
+            k2 = (k + 1) % n
+            caras.append((i * n + k, i * n + k2, (i + 1) * n + k2, (i + 1) * n + k))
+    c0 = len(verts)
+    verts.append(base)
+    for k in range(n):
+        caras.append((c0, (k + 1) % n, k))
+    return malla(nombre, verts, caras, mat)
+
 for lado in [-1, 1]:
-    oreja = [p(516, 176, lado * 0.075), p(514, 158, lado * 0.105), p(511, 144, lado * 0.13), p(508, 134, lado * 0.145)]
-    tubo("LG_Oreja_" + str(lado), oreja, [0.042, 0.034, 0.02, 0.004], m_piel, n=10)
-    bpy.context.active_object.scale = (1.0, 0.6, 1.0)
+    oreja("LG_Oreja_" + str(lado), lado, m_piel)
 
 # ==========================================
 # 4. COLA (línea central medida en el perfil; cuelga de la grupa)

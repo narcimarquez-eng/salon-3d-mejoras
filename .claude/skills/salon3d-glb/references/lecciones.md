@@ -545,3 +545,8 @@ Mira el script más parecido antes de empezar uno nuevo:
   coge la foto frontal y deja una costura al lado del ojo.
 - El rig de cuadrúpedo mueve las piezas nuevas con la cabeza sin tocar nada (Walk y Bite
   comprobados).
+- **Orejas fuera de sitio: `obj.scale` en una malla hecha con `from_pydata` escala desde el
+  origen del mundo**, no desde la pieza. Con `scale = (1, 0.6, 1)` las orejas se iban 17 cm
+  hacia el cuello. Para aplastar una pieza así, hazlo en los vértices. Las orejas buenas
+  son un cono elíptico propio (`oreja()`), medido en el perfil (oreja cercana) y en el frente,
+  con el frente hundido en cuenco y la punta redondeada.
