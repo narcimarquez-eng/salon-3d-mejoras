@@ -126,6 +126,7 @@ Mira el script más parecido antes de empezar uno nuevo:
 | `muelle_tinto/` | Estructura larga con trazado curvo `punto(s)`, celosías con diagonales, muchas piezas repetidas, datos del BOJA |
 | `ermita_montemayor/` | Edificio a partir de fotos del usuario, tejado a dos aguas, torre octogonal |
 | `plaza_espana/` | Conjunto grande semicircular, arcos con cajas escalonadas, solo giros en Z |
+| `iglesia_granada/` | Texturas sacadas de las fotos del usuario, UV propias, torre por cuerpos, cúpula |
 | `ayuntamiento/` | Fachada con texturas CC0 (`mat.color_map`) y optimización del GLB |
 | `puestos/` | Props ligeros de estilo Lineage 2 (pocos lados, materiales compartidos) |
 | `orco/` | Personaje con manos, pies y armadura hecho con primitivas |
@@ -172,3 +173,52 @@ Mira el script más parecido antes de empezar uno nuevo:
   `console.log` en `buildProfileDriven3DMoldGeometry` leído desde Playwright (`page.on('console')`)
   enseña `hasWings`, `fCoreTop`, `sBodyTop`, etc. Para quitar el fondo de fotos reales, rembg
   (`isnet-general-use`) funciona muy bien (`platero/hoja_cuadrupedo/quitar_fondo.py`).
+## 8. Texturas sacadas de las fotos del usuario (Iglesia de la Granada, 2026-11)
+
+- **Recortes enderezados**: `iglesia_granada/hacer_texturas.py` endereza cada trozo de foto con
+  una homografía (4 esquinas -> rectángulo, `Image.PERSPECTIVE`) y lo guarda en
+  `public/assets/<tema>/`. Para que el script los use por nombre (`mat.color_map = "ig_..."`) se
+  añaden al catálogo `BUILTIN_COLOR_MAP_TEXTURES` de `src/utils/textureLibrary.ts`.
+- **Pegar la foto entera en una cara**: malla propia con `from_pydata` y UV por esquina
+  (`mesh.uv_layers.new()` y `capa.data[k].uv`); la app respeta esas UV y no proyecta en caja.
+  Esquinas en orden antihorario visto desde fuera; la UV (0,0) es abajo a la izquierda de la
+  foto. Una silueta (hastial) se hace con tiras verticales entre el suelo y un perfil de puntos.
+- **Fotos nocturnas**: equilibrar hacia luz de día y pintar el cielo de los bordes del color del
+  muro, o la silueta sale con un ribete azul.
+- **`cal_blanca` en muros de 50 m** sale como mármol con manchas grises: mejor color liso.
+- **Modelos grandes (> 35 m)**: la app los reduce a 3 unidades y la cámara normal no los
+  encuadra bien. `capturar_y_exportar.cjs` usa ahora `?visor-api=1` (`window.celshadeViewer`,
+  añadido de nuevo en `App.tsx`) para encuadrar y para las `VISTAS` en metros. El GLB exportado
+  también sale a esa escala (~3 unidades de ancho).
+- **GLB pesado**: el exportador guarda las fotos en PNG y un material por pieza (7,4 MB, 206
+  materiales). `iglesia_granada/aligerar_glb.py` las pasa a JPG y une materiales idénticos
+  (1,4 MB, 23 materiales) sin tocar la geometría.
+- **Enderezar en metros, no en píxeles** (segunda vuelta de la iglesia): en `TEXTURAS_METRICAS`
+  de `hacer_texturas.py` se dan 4 puntos de la foto con su posición real en la pared (X, Z en
+  metros) y se recorta el rectángulo de pared que se quiera a N px/m. Con una foto casi frontal,
+  las cornisas y ventanas salen a nivel y la puerta cayó en X = 0 sin forzarla (comprobación de
+  que las medidas son buenas). La silueta del hastial se mide sobre esa foto enderezada.
+- **La foto deja ver más alto de lo que parece**: en la cara de la torre el borde superior de
+  la foto estaba a ~29,5 m, no a 17; se comprobó con dos detalles (ventana y balcón) que salen
+  en otra foto. Si se pone mal, las ventanas no coinciden entre caras.
+- **Vista cenital de Google Earth** (con su barra de escala) para la planta: aquí dio la cruz
+  latina, el crucero, la cabecera y la sacristía. Sus texturas son borrosas: solo para medidas.
+- **Toda textura nueva se registra en el catálogo** (`IGLESIA_GRANADA_TEXTURAS`): si no, la
+  pieza sale blanca sin aviso.
+- **Cuerpos de torre: dibujar, no fotografiar** (tercera vuelta de la iglesia): las fotos de la
+  torre estaban tomadas desde abajo y en ángulo; enderezadas y repetidas en las 4 caras, las
+  cornisas y filetes no casaban en las esquinas y las pilastras salían cortadas. Se dibujan a
+  regla en `iglesia_granada/dibujar_torre.py` (metros a 100 px/m, simétricas, colores de las
+  fotos) y en la caña solo se pegan los detalles de foto (balcones, reloj, azulejo) igualados
+  al color del muro y a alturas comunes entre caras.
+- **Muros largos: también a regla** (cuarta vuelta): la foto del muro de la plaza, tomada en
+  diagonal, dejaba el friso y las impostas inclinados y las pilastras torcidas a lo largo de
+  50 m. `iglesia_granada/dibujar_muros.py` dibuja muros laterales, cuerpo alto (en paños de 6 m
+  que se repiten sin costura) y teja árabe sin costuras; de la foto solo se pega la portada,
+  y como es simétrica, su mitad tapada por una farola se rehace en espejo.
+- **Enderezar con rectas, no con esquinas sueltas** (portada norte): cuatro esquinas tomadas a
+  ojo dejaron las columnas inclinadas. Lo que funcionó: seguir fila a fila un canto vertical
+  largo a cada lado (pilastras del muro) buscando el píxel más oscuro, ajustar una recta a
+  cada uno (aquí con pendientes distintas: -0,108 y -0,055, la foto tenía perspectiva y
+  cizalla) y cortarlas con dos horizontales (suelo y cornisa). Las 4 intersecciones son los
+  puntos de la homografía.
