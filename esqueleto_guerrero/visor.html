@@ -62,6 +62,13 @@ const ARCH = {
   normal: {quieto: 'esqueleto_guerrero.glb', animado: 'esqueleto_guerrero_animado.glb'},
   ligero: {quieto: 'esqueleto_guerrero_ligero.glb', animado: 'esqueleto_guerrero_ligero_animado.glb'}
 };
+// Copias de los GLB subidas a la página publicada en claude.ai; en local se usan los archivos de la carpeta
+const BLOB = {
+  'esqueleto_guerrero.glb': '/_blob/203a18663f78f8efc772cab8a5820b63',
+  'esqueleto_guerrero_animado.glb': '/_blob/ee69f3f17abae191ce02dd592f11955a',
+  'esqueleto_guerrero_ligero.glb': '/_blob/aee1206ee7edb938fc4eeb63b66a475c',
+  'esqueleto_guerrero_ligero_animado.glb': '/_blob/708c1d8042d2ab747f9dc2a5ba8e73c5'
+};
 const NOMBRES = {Idle:'Reposo', Walk:'Andar', Attack:'Atacar', JumpBite:'Salto', StunCombo:'Combo', ElementalShot:'Disparo',
   WhirlwindSpin:'Torbellino', Hit:'Golpe recibido', Death:'Muerte', TPose:'Pose T', APose:'Pose A'};
 const ORDEN = ['Idle','Walk','Attack','JumpBite','StunCombo','ElementalShot','WhirlwindSpin','Hit','Death','TPose','APose'];
@@ -88,11 +95,14 @@ let version = 'normal', clip = null, modelo = null, mixer = null, malla = false;
 const ajustes = {};
 const reloj = new THREE.Clock();
 
-function cargar(url) {
-  if (!cache[url]) cache[url] = new Promise((ok, mal) => loader.load(url, ok, ev => {
+function cargarDe(ruta) {
+  return new Promise((ok, mal) => loader.load(ruta, ok, ev => {
     if (ev.total) msg.textContent = 'Cargando… ' + Math.round(ev.loaded / ev.total * 100) + ' %';
     else msg.textContent = 'Cargando… ' + (ev.loaded / 1048576).toFixed(1) + ' MB';
   }, mal));
+}
+function cargar(url) {
+  if (!cache[url]) cache[url] = cargarDe(BLOB[url]).catch(() => cargarDe(url));
   return cache[url];
 }
 function contarTris(obj) {
