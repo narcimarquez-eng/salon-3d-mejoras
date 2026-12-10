@@ -234,5 +234,7 @@ humano cerrado con profundidad por partes, le busca la cara, le pone botas, un e
   `narcimarquez-eng/Armaduras-glb`) a un personaje animado como humanoide. **Coge la versión
   más reciente de todas las ramas**, no solo `main`: los aldeanos de la rama de noviembre
   (`personajes/aldeanos/*.glb`) traen 50 animaciones; las piezas de `main`, 14.
+- `scripts/mover_huesos.py` — mueve huesos de un GLB animado sin mover la malla (por ejemplo,
+  el hueso del brazo a lo alto de su pieza para que al alzarlo no se abra un hueco en el hombro).
 - `scripts/atlas_vistas.py` — junta solo las vistas usadas en una textura pequeña (1024 px,
   ~120 KB) para modelos de juego. Ejemplo: `lobo_acorazado/`.

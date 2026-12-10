@@ -795,5 +795,11 @@ Mira el script más parecido antes de empezar uno nuevo:
   bolsas en el cinturón los brazos se meten en el tronco en reposo y al andar. `abrir=20`
   (grados, girando el brazo entero en su pose de reposo) los saca; `sin_abrir=run` deja correr
   como viene, que ya cuadraba. 12° se queda corto y 28° se ve abierto de más.
-- Al alzar el brazo (puñetazo, victoria) se ve un hueco en el hombro: la parte alta del brazo
-  está en el cuerpo, bajo la capa, y no se mueve con él.
+- Al alzar el brazo (puñetazo, victoria, ElementalShot) se abría un hueco en el hombro: la parte
+  alta del brazo está en el cuerpo, bajo la capa, y el hueso del brazo del "Animar" estaba 20 cm
+  más arriba y 10 cm más dentro que donde empieza la pieza, así que la pieza giraba alrededor de
+  un punto lejano. Arreglo: `scripts/mover_huesos.py animado.glb salida.glb LeftArm=x,y,z
+  RightArm=x,y,z` pone el hueso en lo alto de la pieza del brazo (medido en el GLB: centro de sus
+  vértices más altos, 2–3 cm por debajo); el codo y la mano no se mueven y la piel se ajusta.
+  Se hace sobre el GLB animado de la app y luego se pasan las animaciones de armaduras. Ojo: si
+  se vuelve a exportar desde la app, hay que repetirlo.
