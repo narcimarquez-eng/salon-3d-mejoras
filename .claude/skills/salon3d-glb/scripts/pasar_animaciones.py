@@ -1,13 +1,16 @@
 """Pasa las animaciones de una pieza de Armaduras-glb a un personaje animado de salon-3d.
 
 Uso:
-    python3 pasar_animaciones.py personaje_animado.glb pieza_armadura.glb salida.glb [conservar=0]
+    python3 pasar_animaciones.py personaje_animado.glb pieza_armadura.glb salida.glb [conservar=0] [abrir=0] [sin_abrir=run,...]
 
 personaje_animado.glb: un GLB exportado con "Animar" humanoide (19 huesos: Hips, Spine, Chest,
 Neck, Head, Left/RightShoulder, Arm, ForeArm, Hand, UpLeg, Leg, Foot), con los huesos sin giro
 en reposo. pieza_armadura.glb: cualquier pieza del repositorio Armaduras-glb (todas llevan las
 mismas 14 animaciones sobre Pelvis, Torso, Neck, Head, Shoulder, Elbow, Wrist, Hip, Knee y
 Ankle). conservar=1 deja también las animaciones que ya tenía el personaje.
+abrir: grados que se separan los brazos del cuerpo (hacia fuera, de lado) en todas las
+animaciones; para un personaje más ancho de hombros que el de las armaduras (capa, hombreras),
+cuyos brazos si no se meten en el tronco. sin_abrir: animaciones que se dejan como vienen.
 
 Cómo se pasan: para cada articulación se mide su giro en el mundo respecto a la pose de
 reposo de la armadura (delta = mundo(t) · mundo_reposo⁻¹) y se pone ese mismo giro en el
@@ -93,6 +96,8 @@ def slerp_tabla(t, tt, qs):
 def main():
     pers, arm, sal = sys.argv[1], sys.argv[2], sys.argv[3]
     conservar = len(sys.argv) > 4 and sys.argv[4] == '1'
+    abrir = float(sys.argv[5]) if len(sys.argv) > 5 else 0.0
+    sin_abrir = set(sys.argv[6].split(',')) if len(sys.argv) > 6 and sys.argv[6] else set()
     G, B = leer(pers)
     A, AB = leer(arm)
     an = A['nodes']
@@ -164,6 +169,11 @@ def main():
             if nm in MAPA:
                 j = nombre_a[MAPA[nm]]
                 W[h] = qmul(mundo(j, False), qinv(mundo(j, True)))
+                lado = 1.0 if nm.startswith('Left') else -1.0
+                if abrir and anim['name'] not in sin_abrir and nm[len('Left' if lado > 0 else 'Right'):] in ('Arm', 'ForeArm', 'Hand'):
+                    # el brazo entero se abre en su pose de reposo (giro sobre el eje Z, hacia fuera)
+                    a = np.radians(abrir) * lado / 2
+                    W[h] = qmul(W[h], np.tile([0, 0, np.sin(a), np.cos(a)], (nT, 1)))
             else:
                 W[h] = None   # sin pareja: sigue a su padre
         sal_canales = []

@@ -791,3 +791,9 @@ Mira el script más parecido antes de empezar uno nuevo:
   aldeanos) tiene 50 con espada, daga, lanza, hacha, voltereta y tiro aéreo. Mirar siempre
   todas las ramas (`git ls-remote`) antes de dar una versión por la última.
 - Las de armas se mueven como si el personaje llevara el arma, pero el robot no lleva ninguna.
+- El personaje de las armaduras es estrecho de hombros: en un personaje con capa, hombreras o
+  bolsas en el cinturón los brazos se meten en el tronco en reposo y al andar. `abrir=20`
+  (grados, girando el brazo entero en su pose de reposo) los saca; `sin_abrir=run` deja correr
+  como viene, que ya cuadraba. 12° se queda corto y 28° se ve abierto de más.
+- Al alzar el brazo (puñetazo, victoria) se ve un hueco en el hombro: la parte alta del brazo
+  está en el cuerpo, bajo la capa, y no se mueve con él.
