@@ -803,3 +803,37 @@ Mira el script más parecido antes de empezar uno nuevo:
   vértices más altos, 2–3 cm por debajo); el codo y la mano no se mueven y la piel se ajusta.
   Se hace sobre el GLB animado de la app y luego se pasan las animaciones de armaduras. Ojo: si
   se vuelve a exportar desde la app, hay que repetirlo.
+
+## Ciervo felino: cuadrúpedo desde hoja de 5 vistas + profundidad (`ciervo_felino/`)
+
+- **Método nuevo para cuadrúpedos con mapa de profundidad: volumen tallado** (`generar_forma.py`).
+  El relieve de frente/espalda de los humanoides no sirve (el frente solo ve pecho y cabeza).
+  Rejilla de vóxeles de 2 px: intersección de siluetas (frente y espalda en x-z, perfil en y-z,
+  cenital en x-y), luego se quita lo que queda delante de la superficie que dice cada mapa de
+  profundidad. Marching cubes (scikit-image), suavizado de Taubin y reducción con
+  fast-simplification (`pip install scikit-image trimesh fast-simplification`). El script del
+  modelo lleva la malla como listas de vértices (mm) y caras: 39 k triángulos = 1 MB de .py.
+- Calibrar el gris: el perfil, con pares (gris del borde del lomo → x = 0) y (gris más claro de
+  la columna → medio ancho de la cenital); el frente, con el gris más claro de cada fila → la y
+  más adelantada del perfil en esa fila. La profundidad de la cenital no casaba (correlación
+  negativa): solo su silueta. Frente y espalda se reajustan contra el volumen ya tallado.
+- **Los dos perfiles de la hoja eran el mismo dibujo en espejo**: tallar con los dos dejaba las
+  patas traseras rotas (cada perfil pone las patas lejanas en otro sitio). Se talla solo con un
+  perfil y el lado derecho es el espejo del izquierdo.
+- Las patas del otro lado salen oscuras en la profundidad del perfil (gris < 140 contra > 165 de
+  las cercanas): en esos píxeles se vacía el costado cercano. La cola está en el plano medio
+  (gris intermedio, 140-163): ahí el medio ancho se limita a 18 px; si no, la intersección de
+  siluetas la convierte en una tabla tan ancha como las caderas.
+- Fantasmas de la intersección: lo que asoma entre las patas en el frente (la borla de la cola)
+  crea una tira entre las patas. Se quita a mano (|x| < 20 px bajo la barriga).
+- Patas cuadradas: cada corte horizontal se redondea con la elipse inscrita en su caja (por
+  tramos en x y en y); superelipse de grado 4 en la barriga.
+- La cenital estaba a otra escala (0,77) y con la cola recta: solo recorta por encima de la
+  fila 400 y nunca las astas (marcadas con el mapa metálico).
+- Repaso: el IoU sin reescalar (proyectar la malla en píxeles de la hoja) es más fiable que
+  `siluetas.cjs` para un cuadrúpedo (encuadra por la altura y lo desplaza todo). Las puntas de
+  las astas salían 10 px cortas: marching cubes a nivel 0,33 en las astas. Frente 0,896 → 0,909,
+  perfil 0,862 → 0,871 (falta sobre todo la pata trasera lejana, que la simetría no puede
+  poner), espalda 0,902 → 0,917.
+- `capturar_y_exportar.cjs`: pegar un script de 1 MB en el editor tarda más de 30 s; `fill`
+  tiene ahora 240 s de margen.

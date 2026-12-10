@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor de personajes</title>
-<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: el robot alado con y sin repaso, el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
+<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: el ciervo felino de astas (cuadrúpedo) con y sin repaso, el robot alado con y sin repaso, el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -64,6 +64,10 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
+  {id: 'ciervo', nombre: 'Ciervo felino', nota: '5 vistas y profundidad, forma tallada en volumen; con repaso (astas enteras, cola)',
+   quieto: '../ciervo_felino/ciervo_felino.glb', animado: '../ciervo_felino/ciervo_felino_animado.glb'},
+  {id: 'ciervo_sin', nombre: 'Ciervo felino sin repaso', nota: 'La primera versión (sin animar)',
+   quieto: '../ciervo_felino/comparacion/ciervo_felino_sin_repaso.glb', animado: '../ciervo_felino/comparacion/ciervo_felino_sin_repaso.glb'},
   {id: 'robot', nombre: 'Robot alado', nota: '7 vistas con repaso: mochila unida a la espalda, botas largas',
    quieto: '../robot_alado/robot_alado.glb', animado: '../robot_alado/robot_alado_animado.glb'},
   {id: 'robot_armadura', nombre: 'Robot, animaciones de armaduras', nota: 'Las 50 animaciones de Armaduras-glb, brazos 20° más abiertos y el hueso del brazo en lo alto de su pieza',
@@ -85,6 +89,8 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
+  'ciervo_felino.glb': '/_blob/8f16cf023e76fa02e17c371a09f32071',
+  'ciervo_felino_sin_repaso.glb': '/_blob/df2b955ad8949431f770fd8b972bc94c',
   'robot_alado_animaciones_armadura.glb': '/_blob/fb251ec9eecd5a926e34a9e9075c14e9',
   'robot_alado.glb': '/_blob/28eb4f16e422725fdfcc3239f1483ed1',
   'robot_alado_animado.glb': '/_blob/d7cf0d1a12a54e83c5d9c92849d1c3fd',
@@ -127,8 +133,8 @@ const matPeana = new THREE.MeshStandardMaterial({color: 0x15130f, roughness: 0.9
 const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
-  {sel: 'robot', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'robot_armadura', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'ciervo', modelo: null, mixer: null, peana: null, x: 0},
+  {sel: 'ciervo_sin', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);
