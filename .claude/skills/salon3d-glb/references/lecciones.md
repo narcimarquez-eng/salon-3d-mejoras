@@ -718,3 +718,8 @@ Mira el script más parecido antes de empezar uno nuevo:
   `AJ_* = [[fila, col, dx, dz]]` en décimas de píxel y `relieve()` los suma al crear los vértices.
 - En la foto hay hueco real entre la mandíbula y el peto: un tubo "ES_Cuello" por dentro, del
   yelmo al peto y por detrás de la mandíbula, lo tapa de lado, de espalda y al moverse.
+- Versión ligera (`esqueleto_guerrero_ligero.py`, mismo generador con `PASO = 4`): 24 k
+  triángulos, 0,87 MB estático y 1,46 MB animado; el borde sigue al píxel exacto.
+- Visor: `esqueleto_guerrero/visor.html` (three.js 0.147 UMD desde jsDelivr, GLTFLoader y
+  OrbitControls) carga los GLB de su carpeta por ruta relativa; se publica como artefacto con
+  `publish_files` (index.html + los .glb). Para probarlo en local: `python3 -m http.server`.
