@@ -682,3 +682,19 @@ Mira el script más parecido antes de empezar uno nuevo:
   atrás) como relieve fino en su plano (`relieve_arco`, cada 3 px, grueso por inflado de la
   silueta) con la foto del arco proyectada por el eje X, y la mano abierta se cambia por un
   puño (`puno`) sobre el agarre. Escalado a 0,85 para que no toque el suelo.
+- Brazos y carcaj sin deformarse al disparar (segunda vuelta):
+  - Los pesos de la piel salen solo de la distancia a los huesos, así que separar la malla no
+    basta. `animateQuadruped.ts` (humanoide) entiende ahora dos clases de pieza por nombre:
+    "Brazo"/"Arm" sigue solo a los huesos de su brazo (el lado se elige por cercanía) y el
+    resto del cuerpo deja de seguir Arm/ForeArm/Hand de ese lado; "Carcaj"/"Quiver"/
+    "Mochila"/"Backpack" va rígido con Chest. Esas piezas no se juntan con el cuerpo aunque
+    compartan material.
+  - Todo lo que cuelga del brazo separado tiene que llevar "Brazo" en el nombre (el puño:
+    "OR_Brazo_D_Mano"); si no, se queda pegado al pecho.
+  - Corte del relieve: diagonal de la axila a la hombrera, con la hombrera en el tronco (si va
+    con el brazo, al tensar se levanta como una hoja) y 8 px de solape. Los nodos del corte
+    se marcan como borde contra la máscara completa (`rejilla(..., completa=cuerpo)`), así
+    que no se adelgazan.
+  - El carcaj se borra de la profundidad de la espalda (banda alrededor de su eje, rellena con
+    un desenfoque normalizado del cuerpo de alrededor) y se hace como tubo con flechas y
+    plumas, con la foto de la espalda proyectada.

@@ -32,6 +32,11 @@ const WING = /(^|[^a-z])(ala|alas|wing|wings)([^a-z]|$)|_ala_|_ala$/i;
 /** Armas y objetos en la mano (por su nombre): van rígidos con la mano, sin deformarse. */
 /** Cuernos y astas (por su nombre): no cuentan para medir la altura del lomo. */
 const HORN = /(^|[^a-z])(cuerno|cuernos|asta|astas|candil|candiles|horn|horns|antler|antlers)([^a-z]|$)/i;
+// Piezas que no se deforman con los huesos más cercanos: un brazo separado ("Brazo", "Arm")
+// solo sigue a los huesos de su brazo (y el resto del cuerpo deja de seguirlos), y un carcaj o
+// mochila va rígido con el pecho. Así, al tensar el arco, el brazo no arrastra el pecho.
+const ARM_PART = /(^|[^a-z])(brazo|arm)([^a-z]|$)/i;
+const BACK_PART = /carcaj|aljaba|quiver|mochila|backpack/i;
 const PROP = /arco|bow|espada|sword|escudo|shield|hacha|axe|lanza|spear|arma|weapon|baston|bastón|staff|cayado|daga|dagger|maza|mace/i;
 
 function pickMaterial(mesh: THREE.Mesh): THREE.Material | THREE.Material[] {
@@ -80,7 +85,9 @@ function collectParts(root: THREE.Object3D, facing: number): { parts: Part[]; bo
       const color = std.color ? std.color.getHexString() : '';
       return `${m.type}|${m.name}|${color}|${std.roughness ?? ''}|${std.metalness ?? ''}|${img}`;
     };
-    const key = Array.isArray(p.mat) ? p.mat.map((m) => m.uuid).join('|') : keyOf(p.mat);
+    // Un brazo separado o un carcaj no se juntan con el cuerpo aunque compartan material
+    const clase = BACK_PART.test(p.name) ? 'espalda|' : ARM_PART.test(p.name) ? `brazo|${p.name}|` : '';
+    const key = clase + (Array.isArray(p.mat) ? p.mat.map((m) => m.uuid).join('|') : keyOf(p.mat));
     const list = byMat.get(key) ?? [];
     list.push(p);
     byMat.set(key, list);
@@ -403,6 +410,32 @@ export async function rigHumanoidFromObject(
     return { index, weight };
   };
   const bodyRig: HumanRig = { bones: rig.bones.filter((b) => b.name !== 'Bow' && b.name !== 'Arrow') };
+  // Brazos separados: cada pieza "Brazo" se asigna al brazo (izquierdo o derecho) más cercano
+  const centerOf = (p: Part) => {
+    p.geo.computeBoundingBox();
+    return p.geo.boundingBox!.getCenter(new THREE.Vector3());
+  };
+  const armSideOf = new Map<Part, 'Left' | 'Right'>();
+  for (const p of parts) {
+    if (p.prop || BACK_PART.test(p.name) || !ARM_PART.test(p.name)) continue;
+    const c = centerOf(p);
+    const r = rig.bones[idx('RightArm')].head, l = rig.bones[idx('LeftArm')].head;
+    const dr = (c.x - r[0]) ** 2 + (c.y - r[1]) ** 2 + (c.z - r[2]) ** 2;
+    const dl = (c.x - l[0]) ** 2 + (c.y - l[1]) ** 2 + (c.z - l[2]) ** 2;
+    armSideOf.set(p, dl < dr ? 'Left' : 'Right');
+  }
+  const separatedSides = new Set(armSideOf.values());
+  const armChain = (side: string) => [side + 'Shoulder', side + 'Arm', side + 'ForeArm', side + 'Hand'];
+  const blocked = new Set<string>();
+  for (const side of separatedSides) for (const n of armChain(side).slice(1)) blocked.add(n);
+  // Pesos con solo algunos huesos: los índices se pasan a los del esqueleto completo
+  const skinWith = (names: string[], pos: Float32Array) => {
+    const sub: HumanRig = { bones: bodyRig.bones.filter((b) => names.includes(b.name)) };
+    const sk = computeSkinWeights3D(sub, pos, H);
+    for (let i = 0; i < sk.index.length; i++) sk.index[i] = idx(sub.bones[sk.index[i]].name);
+    return sk;
+  };
+  const bodyNames = bodyRig.bones.map((b) => b.name).filter((n) => !blocked.has(n));
   for (const p of parts) {
     const pos = p.geo.attributes.position.array as Float32Array;
     let skin: { index: Uint16Array; weight: Float32Array };
@@ -419,6 +452,12 @@ export async function rigHumanoidFromObject(
         bone = dl < dr ? 'LeftHand' : 'RightHand';
       }
       skin = rigidSkin(pos.length / 3, bone);
+    } else if (BACK_PART.test(p.name)) {
+      skin = rigidSkin(pos.length / 3, 'Chest');
+    } else if (armSideOf.has(p)) {
+      skin = skinWith(armChain(armSideOf.get(p)!), pos);
+    } else if (blocked.size > 0) {
+      skin = skinWith(bodyNames, pos);
     } else {
       // índices del esqueleto del cuerpo = los primeros del esqueleto completo
       skin = computeSkinWeights3D(bodyRig, pos, H);

@@ -25,12 +25,26 @@ den = ndi.uniform_filter(mi, 9)
 dep_in = np.where(den > 0.05, num / np.maximum(den, 1e-6), ndi.maximum_filter(dep, 9))
 dep = np.where(mi > 0, dep, dep_in)
 
+# El carcaj va como pieza aparte: se borra de la profundidad de la espalda (banda alrededor de
+# su eje, medido en la espalda) y se rellena con el cuerpo de alrededor
+cols = np.arange(W)[None, :]; rows = np.arange(H)[:, None]
+QA = np.array([1861.0, 152.0]); QB = np.array([1778.0, 301.0])
+u = (QB - QA) / np.linalg.norm(QB - QA)
+tq = (cols - QA[0]) * u[0] + (rows - QA[1]) * u[1]
+pq = np.abs(-(cols - QA[0]) * u[1] + (rows - QA[1]) * u[0])
+banda = (pq < 32) & (tq > -110) & (tq < np.linalg.norm(QB - QA) + 14) & (cols > 1700) & (cols < 1966)
+fuera = mask & ~banda
+cerca = fuera & (cols > 1640) & (cols < 1966)
+num = ndi.gaussian_filter(dep * cerca, 14); den = ndi.gaussian_filter(cerca.astype(float), 14)
+dep = np.where(banda & mask, num / np.maximum(den, 1e-6), dep)
 fr = np.zeros_like(mask); fr[:, F0:F1] = mask[:, F0:F1]
 bk = np.zeros_like(mask); bk[:, B0:B1] = mask[:, B0:B1]
 lab, n = ndi.label(fr)
 tam = ndi.sum(np.ones_like(lab), lab, range(1, n + 1))
 cuerpo = lab == (int(np.argmax(tam)) + 1)
 cuerpo = ndi.binary_fill_holes(cuerpo)
+# las flechas del carcaj que asoman por el hombro van en la pieza del carcaj
+cuerpo[:136, :196] = False
 # la mano derecha va aparte (puño cerrado sobre el arco)
 cuerpo[342:416, :152] = False
 cuerpo = ndi.binary_opening(cuerpo)
@@ -51,10 +65,14 @@ for r in range(60, 615, 3):
     gb = dep[r, B0:B1][bk[r, B0:B1]]
     if len(gf) < 5 or len(gb) < 5:
         continue
-    F.append((np.percentile(gf, 98), ext[0])); B.append((np.percentile(gb, 98), ext[1]))
+    F.append((np.percentile(gf, 98), ext[0]))
+    B.append((np.percentile(gb, 98), ext[1]))
 F = np.array(F); B = np.array(B)
 kf, cf = np.polyfit(F[:, 0], F[:, 1], 1)
 kb, cb = np.polyfit(B[:, 0], B[:, 1], 1)
+# Detrás se guarda el ajuste hecho con el carcaj en la profundidad (perfil y gris coherentes):
+# sin él, en las filas del carcaj el perfil va más atrás que el gris y el ajuste se tuerce
+kb, cb = 0.00450, -0.5686
 print('# delante y = %.5f*g + %.4f   detras y = %.5f*g + %.4f' % (kf, cf, kb, cb), file=sys.stderr)
 
 YF = np.full((H, W), np.nan); YB = np.full((H, W), np.nan)
@@ -77,6 +95,7 @@ for r in range(H):
     if np.isfinite(rb).sum() > 4:
         off_b[r] = np.clip(ext[1] - np.nanpercentile(rb, 98), -0.06, 0.06)
 off_f = ndi.uniform_filter1d(ndi.median_filter(off_f, 31), 15)
+off_b[60:330] = np.linspace(off_b[59], off_b[330], 270)   # filas del carcaj en el perfil
 off_b = ndi.uniform_filter1d(ndi.median_filter(off_b, 31), 15)
 YF += off_f[:, None]; YB += off_b[:, None]
 inval = cuerpo & ~np.isfinite(YB)
@@ -104,7 +123,9 @@ def nodo(r, c, borde):
         t = 0.004
     return mid - t, mid + t
 
-def rejilla(m, fn, P=PASO):
+def rejilla(m, fn, P=PASO, completa=None):
+    if completa is None:
+        completa = m
     nodos = {}; filas = []
     for r in range(1, H, P):
         c = 0
@@ -116,7 +137,7 @@ def rejilla(m, fn, P=PASO):
                     for dr in (-P, 0, P):
                         for dc in (-P, 0, P):
                             rr, cc = r + dr, c + dc
-                            if rr < 0 or rr >= H or cc < 0 or cc >= W or not m[rr, cc]:
+                            if rr < 0 or rr >= H or cc < 0 or cc >= W or not completa[rr, cc]:
                                 borde = True
                     a, b = fn(r, c, borde)
                     nodos[(r, c)] = [a, b, borde]; cs.append(c); c += P
@@ -144,9 +165,26 @@ def rejilla(m, fn, P=PASO):
                    + [int(round(nodos[(r, c)][1] * 1000)) for c in cs])
     return out
 
-cu = rejilla(cuerpo, nodo)
+# Brazo izquierdo (a la derecha en la foto) aparte: corte en diagonal de la axila (334, 250) a la hombrera
+# (352, 150): la hombrera se queda en el cuerpo; el cuerpo se queda 8 px más para que se solapen
+corte = np.interp(np.arange(H), [150, 250], [352, 334])
+brazo = cuerpo & (cols >= corte[:, None]) & (rows < 430)
+lab, n = ndi.label(brazo)
+brazo = lab == lab[300, 380]
+# Brazo derecho (el del arco), con el corte reflejado: de la axila (180, 250) a la hombrera (162, 150)
+corte_d = np.interp(np.arange(H), [150, 250], [162, 180])
+brazo_d = cuerpo & (cols <= corte_d[:, None]) & (rows < 430)
+lab, n = ndi.label(brazo_d)
+brazo_d = lab == lab[300, 130]
+tronco = cuerpo & ~(brazo & (cols >= corte[:, None] + 8)) & ~(brazo_d & (cols <= corte_d[:, None] - 8))
+cu = rejilla(tronco, nodo, completa=cuerpo)
+br = rejilla(brazo, nodo, completa=cuerpo)
+brd = rejilla(brazo_d, nodo, completa=cuerpo)
+print('# nodos tronco', sum(x[2] for x in cu), 'brazo', sum(x[2] for x in br), 'brazo d', sum(x[2] for x in brd), file=sys.stderr)
 print('# nodos', sum(x[2] for x in cu), file=sys.stderr)
 s = 'REL_CUERPO = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in cu) + ']\n'
+s += 'REL_BRAZO_D = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in brd) + ']\n'
+s += 'REL_BRAZO_I = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in br) + ']\n'
 open('datos.py', 'w').write(s)
 np.save('cuerpo.npy', cuerpo)
 
