@@ -931,7 +931,11 @@ async function loadLooseSet(id: string): Promise<void> {
   for (const ext of ['jpg', 'png', 'webp']) {
     const color = await loadThreeTextureAsync(`${texturesBaseUrl()}${key}.${ext}`, true);
     if (color) {
-      looseSets.set(key, { color, diffuse: color, normal: null, roughness: null, metalness: null });
+      // Mapa de rugosidad y metálico opcional con el mismo encuadre que la foto:
+      // <id>_mr.jpg con la rugosidad en el canal verde y el metálico en el azul (como glTF)
+      const mr = await loadThreeTextureAsync(`${texturesBaseUrl()}${key}_mr.jpg`, false);
+      if (mr) mr.flipY = color.flipY;
+      looseSets.set(key, { color, diffuse: color, normal: null, roughness: mr, metalness: mr });
       return;
     }
   }
