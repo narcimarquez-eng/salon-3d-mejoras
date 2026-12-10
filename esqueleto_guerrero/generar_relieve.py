@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-PASO = 5
+PASO = 3
 E = 0.0035
 CX, CB, CY = 258, 1804, 1275
 SUELO = 621
@@ -107,6 +107,7 @@ def nodo(r, c, borde):
         t = 0.004
     return mid - t, mid + t
 
+AJ = []
 def rejilla(m, fn, P=PASO, completa=None):
     if completa is None:
         completa = m
@@ -128,11 +129,20 @@ def rejilla(m, fn, P=PASO, completa=None):
                 filas.append((r, c0, cs))
             else:
                 c += 1
+    _, ii = ndi.distance_transform_edt(completa, return_indices=True)
+    ajustes = []
     for (r, c), v in nodos.items():
         if not v[2]:
             continue
+        # el nodo del borde se lleva al contorno exacto de la foto (precisión de 1 px)
+        qr, qc = ii[0][r, c], ii[1][r, c]
+        vr, vc = qr - r, qc - c
+        d = (vr * vr + vc * vc) ** 0.5
+        if 0 < d <= 1.6 * P:
+            k = min(d - 0.5, 0.9 * P) / d
+            ajustes.append([r, c, int(round(vc * k * 10)), int(round(vr * k * 10))])
         mids = []
-        for k in (1, 2):
+        for k in (1, 2, 3):
             for dr in (-k * P, 0, k * P):
                 for dc in (-k * P, 0, k * P):
                     w = nodos.get((r + dr, c + dc))
@@ -147,6 +157,7 @@ def rejilla(m, fn, P=PASO, completa=None):
     for r, c0, cs in filas:
         out.append([r, c0, len(cs)] + [int(round(nodos[(r, c)][0] * 1000)) for c in cs]
                    + [int(round(nodos[(r, c)][1] * 1000)) for c in cs])
+    AJ.append(ajustes)
     return out
 
 # Brazo izquierdo (a la derecha en la foto) aparte: corte en diagonal de la axila (326, 240) a la
@@ -169,6 +180,10 @@ print('# nodos', sum(x[2] for x in cu), file=sys.stderr)
 s = 'REL_CUERPO = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in cu) + ']\n'
 s += 'REL_BRAZO_D = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in brd) + ']\n'
 s += 'REL_BRAZO_I = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in br) + ']\n'
+def lista(nombre, filas):
+    return nombre + ' = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in filas) + ']\n'
+s += lista('AJ_CUERPO', AJ[0]) + lista('AJ_BRAZO_I', AJ[1]) + lista('AJ_BRAZO_D', AJ[2])
+print('# ajustes', [len(a) for a in AJ], file=sys.stderr)
 open('datos.py', 'w').write(s)
 np.save('cuerpo.npy', cuerpo)
 

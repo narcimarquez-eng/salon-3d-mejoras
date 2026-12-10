@@ -708,3 +708,13 @@ Mira el script más parecido antes de empezar uno nuevo:
   inclinar girando el objeto: la foto se proyecta con la posición en el mundo y se torcería.
 - Un arma que no es arco ("Espada") va rígida a la mano más cercana; el puño, con "Brazo"
   en el nombre, sigue al brazo separado.
+
+### Esqueleto guerrero, segunda vuelta: borde a 1 px, rejilla de 3 px y cuello
+- El borde escalonado del yelmo salía de la rejilla de 5 px. Trabajar a 1 px en todo el cuerpo
+  serían ~80.000 nodos (unos 320.000 triángulos y un script de varios MB): no compensa. Lo que
+  funciona: rejilla de 3 px (40 k triángulos) y **los nodos del borde se mueven al contorno
+  exacto de la foto** (`distance_transform_edt(completa, return_indices=True)` da el píxel de
+  fondo más cercano; el nodo va hasta 0,5 px antes, como mucho 0,9·paso). Se guardan aparte como
+  `AJ_* = [[fila, col, dx, dz]]` en décimas de píxel y `relieve()` los suma al crear los vértices.
+- En la foto hay hueco real entre la mandíbula y el peto: un tubo "ES_Cuello" por dentro, del
+  yelmo al peto y por detrás de la mandíbula, lo tapa de lado, de espalda y al moverse.
