@@ -230,5 +230,9 @@ humano cerrado con profundidad por partes, le busca la cara, le pone botas, un e
 - `scripts/panel_cuadrupedo.cjs` — hoja de vistas al panel en modo Cuadrúpedo, 5 capturas y .glb;
   `scripts/ver_glb_animado.cjs` — fotogramas de las animaciones de un .glb.
 - `capturar_y_exportar.cjs` con `ANIMAR=cuadrupedo` exporta el modelo del script ya animado.
+- `scripts/pasar_animaciones.py` — pasa las animaciones de Armaduras-glb (repo
+  `narcimarquez-eng/Armaduras-glb`) a un personaje animado como humanoide. **Coge la versión
+  más reciente de todas las ramas**, no solo `main`: los aldeanos de la rama de noviembre
+  (`personajes/aldeanos/*.glb`) traen 50 animaciones; las piezas de `main`, 14.
 - `scripts/atlas_vistas.py` — junta solo las vistas usadas en una textura pequeña (1024 px,
   ~120 KB) para modelos de juego. Ejemplo: `lobo_acorazado/`.

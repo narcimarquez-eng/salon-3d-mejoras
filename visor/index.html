@@ -44,7 +44,9 @@ p{margin:0;color:var(--dim);font-size:14px}
     <h1>Visor de personajes</h1>
     <div><h2>Modelo de la izquierda</h2><div class="col" id="selA"></div></div>
     <div><h2>Modelo de la derecha</h2><div class="col" id="selB"></div></div>
-    <div><h2>Animación (las dos a la vez)</h2><div class="grp" id="anims"></div></div>
+    <div><h2>Animación (las dos a la vez)</h2><div class="grp" id="anims"></div>
+      <label for="otras" style="display:block;margin-top:8px">Más animaciones de los modelos cargados</label>
+      <select id="otras" style="margin-top:4px;min-width:14em;min-height:44px;font:inherit;color:var(--ink);background:#1f242e;border:1px solid var(--line);padding:6px 8px;border-radius:8px"><option value="">—</option></select></div>
     <div><h2>Vista</h2><div class="grp">
       <button id="giro" aria-pressed="false">Girar solo</button>
       <button id="mr" aria-pressed="true">Rugosidad y metálico</button>
@@ -64,6 +66,8 @@ p{margin:0;color:var(--dim);font-size:14px}
 const MODELOS = [
   {id: 'robot', nombre: 'Robot alado', nota: '7 vistas con repaso: mochila unida a la espalda, botas largas',
    quieto: '../robot_alado/robot_alado.glb', animado: '../robot_alado/robot_alado_animado.glb'},
+  {id: 'robot_armadura', nombre: 'Robot, animaciones de armaduras', nota: 'Las 50 animaciones de Armaduras-glb pasadas a su esqueleto',
+   quieto: '../robot_alado/robot_alado.glb', animado: '../robot_alado/robot_alado_animaciones_armadura.glb'},
   {id: 'robot_sin', nombre: 'Robot sin repaso', nota: 'La primera versión, antes del repaso (sin animar)',
    quieto: '../robot_alado/comparacion/robot_alado_sin_repaso.glb', animado: '../robot_alado/comparacion/robot_alado_sin_repaso.glb'},
   {id: 'arquero', nombre: 'Esqueleto arquero', nota: 'Con repaso: caja torácica hueca, piernas redondas',
@@ -81,6 +85,7 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
+  'robot_alado_animaciones_armadura.glb': '/_blob/d5c59bffe9dbbd8247b00ade3cf32c19',
   'robot_alado.glb': '/_blob/28eb4f16e422725fdfcc3239f1483ed1',
   'robot_alado_animado.glb': '/_blob/f92632faf0d164d6efcfb071b2fe5b08',
   'robot_alado_sin_repaso.glb': '/_blob/b59d1fe1d6ebbe4ec17b32d76eb40aba',
@@ -123,7 +128,7 @@ const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
   {sel: 'robot', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'robot_sin', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'robot_armadura', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);
@@ -187,12 +192,13 @@ async function mostrarLado(l) {
   const url = (clip || !def.quieto) ? def.animado : def.quieto;
   const gltf = await cargar(url);
   if (l.sel !== def.id) return null;
+  if (url === def.animado) anotarClips(gltf.animations);
   l.modelo = gltf.scene;
   l.modelo.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
   encuadrar(l.modelo, url, l.x);
   scene.add(l.modelo);
   if (clip) {
-    const c = gltf.animations.find(a => a.name === clip);
+    const c = gltf.animations.find(a => a.name === clip) || gltf.animations.find(a => a.name.toLowerCase() === clip.toLowerCase());
     if (c) { l.mixer = new THREE.AnimationMixer(l.modelo); l.mixer.clipAction(c).play(); }
   }
   aplicarAspecto(l.modelo);
@@ -233,9 +239,20 @@ function marcar() {
 }
 document.getElementById('anims').innerHTML = '<button data-c="">Quieto</button>' +
   ORDEN.map(n => `<button data-c="${n}">${NOMBRES[n]}</button>`).join('');
+// Animaciones que no están en los botones (por ejemplo, las 50 de Armaduras-glb): van al desplegable
+const otras = document.getElementById('otras'), vistas_clips = new Set();
+function anotarClips(anims) {
+  const fijos = new Set(ORDEN.map(n => n.toLowerCase()));
+  let nuevo = false;
+  anims.forEach(a => { if (!fijos.has(a.name.toLowerCase()) && !vistas_clips.has(a.name)) { vistas_clips.add(a.name); nuevo = true; } });
+  if (!nuevo) return;
+  otras.innerHTML = '<option value="">—</option>' + [...vistas_clips].map(n => `<option value="${n}">${n.replace(/_/g, ' ')}</option>`).join('');
+  otras.value = vistas_clips.has(clip) ? clip : '';
+}
+otras.addEventListener('change', () => { if (otras.value) { clip = otras.value; marcar(); mostrar(); } });
 document.getElementById('anims').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  clip = b.dataset.c || null; marcar(); mostrar();
+  clip = b.dataset.c || null; otras.value = ''; marcar(); mostrar();
 });
 pintarSelector('selA', 0); pintarSelector('selB', 1);
 function centrar() {

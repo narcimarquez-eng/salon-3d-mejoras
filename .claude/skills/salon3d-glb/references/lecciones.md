@@ -779,3 +779,15 @@ Mira el script más parecido antes de empezar uno nuevo:
   del ala del casco apunta hacia atrás como una cuchilla fina.
 - Si la exportación con `ANIMAR` falla con "0 Tris" y no encuentra el botón de animar, la app
   no llegó a ejecutar el script a tiempo: se repite y sale bien.
+
+### Animaciones de Armaduras-glb en el robot alado
+
+- Las piezas de Armaduras-glb no llevan esqueleto: animan una cadena de nodos (Pelvis, Torso,
+  Neck, Head, Shoulder/Elbow/Wrist, Hip/Knee/Ankle) con giros en reposo en hombros y piernas.
+  `scripts/pasar_animaciones.py` pasa el giro **en el mundo respecto al reposo** de cada
+  articulación al hueso equivalente del humanoide de la app (sus huesos no tienen giro en
+  reposo) y escala la subida de la pelvis por el largo de pierna. Los dos miran a +Z.
+- Versión: `main` (26 nov) tenía 14 animaciones; la rama `ccr-063f7737-0xseqy` (28 nov,
+  aldeanos) tiene 50 con espada, daga, lanza, hacha, voltereta y tiro aéreo. Mirar siempre
+  todas las ramas (`git ls-remote`) antes de dar una versión por la última.
+- Las de armas se mueven como si el personaje llevara el arma, pero el robot no lleva ninguna.

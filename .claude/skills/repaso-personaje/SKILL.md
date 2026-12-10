@@ -80,5 +80,7 @@ llanas qué ha mejorado, qué no y por qué.
 - `scripts/siluetas.cjs` — siluetas ortográficas de un GLB (frente, perfil derecho, espalda).
 - `scripts/comparar_silueta.py` — compara esas siluetas con la hoja: acierto, sobra, falta e imagen.
 - `scripts/vistas_cerca.cjs` — capturas de un GLB en los ángulos y zoom que se pidan.
+- `scripts/vistas_animacion.cjs` — fotografía un GLB animado en momentos de sus animaciones
+  (`"walk:0.25;kick:0.5"`), sin pasar por la app.
 - Ejemplo completo: `esqueleto_arquero/` (antes en `comparacion/`, generador en
   `generar_relieve.py`, imagen `esqueleto_arquero_repaso_antes_despues.jpg`).
