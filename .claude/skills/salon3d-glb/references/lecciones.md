@@ -723,3 +723,24 @@ Mira el script más parecido antes de empezar uno nuevo:
 - Visor: `esqueleto_guerrero/visor.html` (three.js 0.147 UMD desde jsDelivr, GLTFLoader y
   OrbitControls) carga los GLB de su carpeta por ruta relativa; se publica como artefacto con
   `publish_files` (index.html + los .glb). Para probarlo en local: `python3 -m http.server`.
+
+### Esqueleto arquero (hoja de 7 vistas + profundidad + rugosidad + metálico)
+- Hoja: frente, arco, perfil izq., perfil der., arco, espalda, cenital, arco de canto, y dos
+  perfiles más con los brazos alzados hacia delante. **El tronco toma sus costados de esos
+  perfiles con los brazos alzados** (el brazo ya no sale pintado en las costillas ni la mano
+  en la falda) y los brazos, que van aparte, de los perfiles normales: dos materiales.
+  `COSTADOS_SIN_BRAZO` en el script cambia entre las dos formas (la de antes está en
+  `esqueleto_arquero/comparacion/`).
+- Rugosidad y metálico: `textureLibrary.loadLooseSet` carga ahora también
+  `public/textures/<id>_mr.jpg` (G = rugosidad, B = metálico, como glTF) junto a la foto, con
+  el mismo encuadre; la app lo pone como roughnessMap y metalnessMap y el GLB lo exporta como
+  `metallicRoughnessTexture`. El atlas MR se hace con el mismo vistas_atlas.json.
+- Silueta desde la profundidad (fondo negro), no desde la foto: el cráneo es casi blanco y se
+  perdía con el umbral de "no blanco".
+- Costillas y dedos: tan finos que al erosionar no queda interior y su borde cogía la
+  profundidad de otra pieza (picos de 15 cm hacia delante). Arreglo: media gaussiana de la
+  silueta para piezas finas y **cada nodo limitado a la silueta del perfil en su fila**
+  (`EXT`, también para los nodos del borde).
+- Visor común en `visor/index.html` (dos peanas, animación a la vez, rugosidad y metálico
+  on/off, RoomEnvironment para que el metal refleje). Publicado como artefacto con los GLB
+  subidos como assets (`/_blob/...`); en local usa las rutas del repo.
