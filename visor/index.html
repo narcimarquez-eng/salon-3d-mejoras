@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor de personajes</title>
-<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
+<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -70,9 +70,17 @@ const MODELOS = [
    quieto: null, animado: '../esqueleto_arquero/comparacion/esqueleto_arquero_perfil_normal_animado.glb'},
   {id: 'guerrero', nombre: 'Esqueleto guerrero', nota: 'El anterior, hoja de 5 vistas',
    quieto: '../esqueleto_guerrero/esqueleto_guerrero.glb', animado: '../esqueleto_guerrero/esqueleto_guerrero_animado.glb'},
+  {id: 'lobo_rojizo', nombre: 'Lobo rojizo', nota: 'El lobo gris con el pelaje recoloreado',
+   quieto: '../lobo/lobo_rojizo.glb', animado: '../lobo/lobo_rojizo_animado.glb'},
+  {id: 'lobo', nombre: 'Lobo gris', nota: 'El original, con la foto tal cual',
+   quieto: '../lobo/lobo.glb', animado: '../lobo/lobo_animado.glb'},
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
+  'lobo_rojizo.glb': '/_blob/3ff37cb731ce2900ea36de4756f710a2',
+  'lobo_rojizo_animado.glb': '/_blob/7b5bbeff20257dbf12c28118b9fd248b',
+  'lobo.glb': '/_blob/1b5907394e6c5a23500aaac7681bb0e0',
+  'lobo_animado.glb': '/_blob/e3d8b8692bfe17ed20a16fc22a10d3cf',
   'esqueleto_arquero.glb': '/_blob/83f9096d36889b285bc0736225b13ed0',
   'esqueleto_arquero_sin_repaso.glb': '/_blob/119eef5a9a4c43cfe17b684f86ee758c',
   'esqueleto_arquero_sin_repaso_animado.glb': '/_blob/2622fa2fa7c35c423ea4ff6ab7aad141',
@@ -107,8 +115,8 @@ const matPeana = new THREE.MeshStandardMaterial({color: 0x15130f, roughness: 0.9
 const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
-  {sel: 'arquero', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'arquero_sin', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'lobo_rojizo', modelo: null, mixer: null, peana: null, x: 0},
+  {sel: 'lobo', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);
@@ -136,7 +144,7 @@ function contarTris(obj) {
 function encuadrar(obj, url, x) {
   if (!ajustes[url]) {
     const caja = new THREE.Box3().setFromObject(obj), tam = caja.getSize(new THREE.Vector3()), cen = caja.getCenter(new THREE.Vector3());
-    ajustes[url] = {esc: 1.8 / tam.y, cx: cen.x, cz: cen.z, y0: caja.min.y};
+    ajustes[url] = {esc: 1.8 / Math.max(tam.y, 0.7 * Math.max(tam.x, tam.z)), cx: cen.x, cz: cen.z, y0: caja.min.y};
   }
   const a = ajustes[url];
   obj.scale.setScalar(a.esc);
