@@ -759,3 +759,23 @@ Mira el script más parecido antes de empezar uno nuevo:
   0 nodos fuera del perfil en el cuerpo.
 - La exportación estática junta las mallas ("Grupo_0_22piezas"): para comparar siluetas se
   busca el mejor desplazamiento en X en vez de ocultar piezas por nombre.
+
+### Robot alado (hoja de 7 vistas + profundidad + rugosidad + metálico, con repaso)
+
+- Misma hoja que el arquero (mismos ejes de frente y espalda: CX 258, CB 1269), con cenital en
+  vez del arco. La cenital no se usa en un bípedo.
+- **Alas y mochila a la espalda, separadas por la profundidad**: de frente asoman detrás de los
+  brazos mucho más hondas que el cuerpo (gris < 128 frente a 150–190) y de espaldas están mucho
+  más cerca (> 183 frente a ~160). Con eso salen dos máscaras limpias: la de frente se quita del
+  cuerpo (así los brazos quedan separados del tronco) y la de espalda da la pieza "RA_Mochila"
+  (rígida con el pecho por su nombre; "Alas" lo tomaría por ala). La espalda debajo se rellena
+  con el cuerpo de alrededor y en esas filas el perfil no limita la espalda del cuerpo
+  (incluye las alas): se interpola entre arriba y abajo.
+- Repaso en 3 vueltas (skill repaso-personaje): perfil 0,892 → 0,912. La mochila se alarga hasta
+  la espalda (quedaba un hueco de perfil entre cuerpo y alas); las botas toman su largo del
+  perfil (la profundidad de frente no ve punta y talón); los nodos del borde de las alas se
+  limitan al perfil (salían 8 puntas finas).
+- Queda: la punta de la capa que cuelga por el costado solo sale en los perfiles; el extremo
+  del ala del casco apunta hacia atrás como una cuchilla fina.
+- Si la exportación con `ANIMAR` falla con "0 Tris" y no encuentra el botón de animar, la app
+  no llegó a ejecutar el script a tiempo: se repite y sale bien.

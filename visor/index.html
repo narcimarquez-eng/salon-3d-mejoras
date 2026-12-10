@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor de personajes</title>
-<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
+<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: el robot alado con y sin repaso, el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -62,6 +62,10 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
+  {id: 'robot', nombre: 'Robot alado', nota: '7 vistas con repaso: mochila unida a la espalda, botas largas',
+   quieto: '../robot_alado/robot_alado.glb', animado: '../robot_alado/robot_alado_animado.glb'},
+  {id: 'robot_sin', nombre: 'Robot sin repaso', nota: 'La primera versión, antes del repaso (sin animar)',
+   quieto: '../robot_alado/comparacion/robot_alado_sin_repaso.glb', animado: '../robot_alado/comparacion/robot_alado_sin_repaso.glb'},
   {id: 'arquero', nombre: 'Esqueleto arquero', nota: 'Con repaso: caja torácica hueca, piernas redondas',
    quieto: '../esqueleto_arquero/esqueleto_arquero.glb', animado: '../esqueleto_arquero/esqueleto_arquero_animado.glb'},
   {id: 'arquero_sin', nombre: 'Arquero sin repaso', nota: 'La versión de 7 vistas antes del repaso',
@@ -77,6 +81,9 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
+  'robot_alado.glb': '/_blob/28eb4f16e422725fdfcc3239f1483ed1',
+  'robot_alado_animado.glb': '/_blob/f92632faf0d164d6efcfb071b2fe5b08',
+  'robot_alado_sin_repaso.glb': '/_blob/b59d1fe1d6ebbe4ec17b32d76eb40aba',
   'lobo_rojizo.glb': '/_blob/3ff37cb731ce2900ea36de4756f710a2',
   'lobo_rojizo_animado.glb': '/_blob/7b5bbeff20257dbf12c28118b9fd248b',
   'lobo.glb': '/_blob/1b5907394e6c5a23500aaac7681bb0e0',
@@ -115,8 +122,8 @@ const matPeana = new THREE.MeshStandardMaterial({color: 0x15130f, roughness: 0.9
 const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
-  {sel: 'lobo_rojizo', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'lobo', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'robot', modelo: null, mixer: null, peana: null, x: 0},
+  {sel: 'robot_sin', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);
