@@ -744,3 +744,18 @@ Mira el script más parecido antes de empezar uno nuevo:
 - Visor común en `visor/index.html` (dos peanas, animación a la vez, rugosidad y metálico
   on/off, RoomEnvironment para que el metal refleje). Publicado como artefacto con los GLB
   subidos como assets (`/_blob/...`); en local usa las rutas del repo.
+
+## Repaso del esqueleto arquero (skill repaso-personaje)
+
+- Medir antes de tocar: siluetas ortográficas del GLB contra la hoja (IoU por vista) y nodos
+  fuera del perfil. Antes: frente 0,914, perfil 0,807, espalda 0,889.
+- Caja torácica hueca: capa delantera y trasera separadas, con huecos donde la foto es negra o
+  la profundidad cae ≥38 niveles bajo su máximo local (filtro 13 px). En rejilla de 2 px; a
+  3 px las costillas salían como astillas.
+- La capa trasera tenía 27 nodos asomando por delante: se fuerza detrás de la delantera + 6 cm
+  y dentro del perfil. El tronco solapa la jaula 4 px para que no haya grieta.
+- Partes finas (piernas, huesos) con sección redonda en vez de grosor plano.
+- Después: frente 0,909 (baja un poco por los huecos reales), perfil 0,816, espalda 0,885;
+  0 nodos fuera del perfil en el cuerpo.
+- La exportación estática junta las mallas ("Grupo_0_22piezas"): para comparar siluetas se
+  busca el mejor desplazamiento en X en vez de ocultar piezas por nombre.

@@ -49,7 +49,11 @@ el GLB. Lo que más valora es que el modelo se parezca de verdad a lo que pidió
    revísalo con `scripts/inspeccionar_glb.py`: triángulos, piezas, peso, imágenes y que los
    cristales salgan con `alphaMode BLEND`.
 
-6. **Sube y entrega.** Commit con el `.py` y el `.glb`, push a la rama de trabajo y publica (ver
+6. **Personajes desde hojas de fotos: haz el repaso.** Al terminar uno, sigue la skill
+   `repaso-personaje`: mide silueta y picos, arregla lo peor en hasta 3 vueltas y quédate con la
+   mejor versión, con antes y después para el usuario.
+
+7. **Sube y entrega.** Commit con el `.py` y el `.glb`, push a la rama de trabajo y publica (ver
    "Ramas"). Envía al usuario 2–4 capturas y el GLB con la herramienta de enviar archivos, y
    resume: qué tiene el modelo, triángulos y MB, qué es aproximado y qué podría mejorar con fotos.
 

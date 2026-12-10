@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor de personajes</title>
-<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: el esqueleto arquero de 7 vistas, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
+<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -62,8 +62,10 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
-  {id: 'arquero', nombre: 'Esqueleto arquero', nota: '7 vistas: costados sin el brazo',
+  {id: 'arquero', nombre: 'Esqueleto arquero', nota: 'Con repaso: caja torácica hueca, piernas redondas',
    quieto: '../esqueleto_arquero/esqueleto_arquero.glb', animado: '../esqueleto_arquero/esqueleto_arquero_animado.glb'},
+  {id: 'arquero_sin', nombre: 'Arquero sin repaso', nota: 'La versión de 7 vistas antes del repaso',
+   quieto: '../esqueleto_arquero/comparacion/esqueleto_arquero_sin_repaso.glb', animado: '../esqueleto_arquero/comparacion/esqueleto_arquero_sin_repaso_animado.glb'},
   {id: 'arquero_normal', nombre: 'Arquero, perfil normal', nota: 'Costados como antes, con el brazo pintado',
    quieto: null, animado: '../esqueleto_arquero/comparacion/esqueleto_arquero_perfil_normal_animado.glb'},
   {id: 'guerrero', nombre: 'Esqueleto guerrero', nota: 'El anterior, hoja de 5 vistas',
@@ -71,7 +73,9 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
-  'esqueleto_arquero.glb': '/_blob/f2b06c8c17eac6fee5bdc6fa9c3909b0',
+  'esqueleto_arquero.glb': '/_blob/83f9096d36889b285bc0736225b13ed0',
+  'esqueleto_arquero_sin_repaso.glb': '/_blob/119eef5a9a4c43cfe17b684f86ee758c',
+  'esqueleto_arquero_sin_repaso_animado.glb': '/_blob/2622fa2fa7c35c423ea4ff6ab7aad141',
   'esqueleto_arquero_animado.glb': '/_blob/1273aeb513cdd352a39f1fd9c76bcaa1',
   'esqueleto_arquero_perfil_normal_animado.glb': '/_blob/8516024650075e45e0216b3680715c19',
   'esqueleto_guerrero.glb': '/_blob/a0ca577b27cbbc0c263d505f4b065ade',
@@ -104,7 +108,7 @@ const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
   {sel: 'arquero', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'arquero_normal', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'arquero_sin', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);

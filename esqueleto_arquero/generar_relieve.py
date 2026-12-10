@@ -121,6 +121,10 @@ for r in range(H):
     if e is not None:
         EXT[r] = e
 
+# grosor local de cada pieza (radio de su sección): brazos, piernas, dedos y huesos finos
+radio_loc = ndi.maximum_filter(dist, size=9)
+FINO = 9.0     # px: por debajo, la pieza es un hueso o un dedo y su sección es redonda
+
 def nodo(r, c, borde):
     yf, yb = YF[r, c], YB[r, c]
     if np.isfinite(EXT[r, 0]):
@@ -136,6 +140,14 @@ def nodo(r, c, borde):
     d = min(max(0.0, dist[r, c] - 2.0), R)
     f = np.sqrt(max(0.0, 1 - (1 - d / R) ** 2))
     t = t * max(f, 0.08)
+    Wl = radio_loc[r, c]
+    if Wl < FINO + 3:
+        # sección redonda (tubo): el grueso es el ancho que se ve de frente
+        dd = min(max(dist[r, c] - 0.5, 0.0), Wl)
+        t_red = np.sqrt(max(0.0, dd * (2 * Wl - dd))) * E
+        a = min(1.0, max(0.0, (FINO + 3 - Wl) / 3.0))
+        t = (1 - a) * t + a * max(t_red, 0.003)
+        return mid - t, mid + t
     if borde:
         t = 0.004
     return mid - t, mid + t
@@ -207,6 +219,46 @@ brazo_d = cuerpo & (cols <= corte_d[:, None]) & (rows < 420)
 lab, n = ndi.label(brazo_d)
 brazo_d = lab == lab[230, 168]
 tronco = cuerpo & ~(brazo & (cols >= corte[:, None] + 8)) & ~(brazo_d & (cols <= corte_d[:, None] - 8))
+# --- Caja torácica hueca: en la profundidad, entre las costillas hay negro (se ve a través).
+# Se hace con dos capas finas, las costillas de delante (gris del frente) y las de detrás (gris
+# de la espalda), con los huecos de verdad; los lados y el resto del tronco siguen macizos.
+valido = dep0 > 30
+dl = ndi.gaussian_filter(dep0 * valido, 1.5) / np.maximum(ndi.gaussian_filter(valido.astype(float), 1.5), 1e-6)
+jaula = cuerpo & (rows >= 158) & (rows <= 298) & (cols >= 196) & (cols <= 322)
+jaula &= ~((rows < 214) & (cols > 286))          # la hombrera se queda maciza
+jaula &= ndi.distance_transform_edt(cuerpo) > 5  # el borde de fuera, macizo (lados de la jaula)
+bxs = np.clip(CB - (cols - CX), 0, W - 1) + 0 * rows
+# hueco = negro, o mucho más hondo que las costillas de alrededor (se ve lo de detrás)
+hondo = dl < ndi.maximum_filter(dl, 13) - 38
+hueco_f = jaula & (~valido | hondo)
+hueco_b = jaula & ~banda[rows + 0 * cols, bxs] & (~valido | hondo)[rows + 0 * cols, bxs]
+capa_f = ndi.binary_opening(ndi.binary_closing(jaula & ~hueco_f))
+capa_b = ndi.binary_opening(ndi.binary_closing(jaula & ~hueco_b))
+print('# jaula px', int(jaula.sum()), 'huecos delante', int(hueco_f.sum()), 'detras', int(hueco_b.sum()), file=sys.stderr)
+YFL = kf * dl + cf + off_f[:, None]
+YBL = kb * dl[rows + 0 * cols, bxs] + cb + off_b[:, None]
+def nodo_capa(capa, delante):
+    dc = ndi.distance_transform_edt(capa)
+    rc = ndi.maximum_filter(dc, size=7)
+    def fn(r, c, borde):
+        Wl = max(rc[r, c], 1.0); d = min(max(dc[r, c] - 0.5, 0.0), Wl)
+        t = min(max(np.sqrt(max(0.0, d * (2 * Wl - d))) * E, 0.003), 0.016)
+        if delante:
+            y = YFL[r, c]
+            if np.isfinite(EXT[r, 0]):
+                y = min(max(y, EXT[r, 0] - 0.01), EXT[r, 1] - 0.05)
+            return y, y + 2 * t
+        # la capa de detrás nunca por delante de la de delante ni fuera del perfil
+        y = max(YBL[r, c], YFL[r, c] + 0.06)
+        if np.isfinite(EXT[r, 1]):
+            y = max(min(y, EXT[r, 1] + 0.01), EXT[r, 0] + 0.05)
+        return y - 2 * t, y
+    return fn
+# el tronco se queda 4 px dentro de la jaula para que las capas solapen con él (sin grieta)
+tronco = tronco & ~ndi.binary_erosion(jaula, iterations=4)
+jf = rejilla(capa_f, nodo_capa(capa_f, True), 2, completa=capa_f | (cuerpo & ~jaula))
+jb = rejilla(capa_b, nodo_capa(capa_b, False), 2, completa=capa_b | (cuerpo & ~jaula))
+AJ_J = AJ[-2:]; del AJ[-2:]
 cu = rejilla(tronco, nodo, completa=cuerpo, limite=EXT)
 br = rejilla(brazo, nodo, completa=cuerpo, limite=EXT)
 brd = rejilla(brazo_d, nodo, completa=cuerpo, limite=EXT)
@@ -217,6 +269,7 @@ s += 'REL_BRAZO_D = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' 
 s += 'REL_BRAZO_I = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in br) + ']\n'
 def lista(nombre, filas):
     return nombre + ' = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in filas) + ']\n'
+s += lista('REL_JAULA_F', jf) + lista('REL_JAULA_B', jb) + lista('AJ_JAULA_F', AJ_J[0]) + lista('AJ_JAULA_B', AJ_J[1])
 s += lista('AJ_CUERPO', AJ[0]) + lista('AJ_BRAZO_I', AJ[1]) + lista('AJ_BRAZO_D', AJ[2])
 print('# ajustes', [len(a) for a in AJ], file=sys.stderr)
 open('datos.py', 'w').write(s)
@@ -242,4 +295,4 @@ def nodo_arco(r, c, borde):
 ar = rejilla(arco, nodo_arco, 3)
 print('# nodos arco', sum(x[2] for x in ar), file=sys.stderr)
 open('datos.py', 'a').write('REL_ARCO = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in ar) + ']\n')
-np.save('brazos.npy', np.stack([brazo, brazo_d, tronco]))
+np.save('brazos.npy', np.stack([brazo, brazo_d, tronco, capa_f, capa_b]))
