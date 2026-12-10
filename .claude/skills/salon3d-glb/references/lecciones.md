@@ -698,3 +698,13 @@ Mira el script más parecido antes de empezar uno nuevo:
   - El carcaj se borra de la profundidad de la espalda (banda alrededor de su eje, rellena con
     un desenfoque normalizado del cuerpo de alrededor) y se hace como tubo con flechas y
     plumas, con la foto de la espalda proyectada.
+
+## Esqueleto guerrero desde mapa de profundidad (`esqueleto_guerrero/`)
+
+- Tercer personaje con el mismo método (generador copiado del arquero cambiando ejes, cortes de
+  los brazos y la pieza suelta). Unos 17 k triángulos y una tarde de trabajo menos.
+- Espada suelta en la hoja: a la mano derecha como relieve plano en el plano Y-Z
+  (`relieve_espada`), vertical y a 0,68 para que la punta no toque el suelo. No se puede
+  inclinar girando el objeto: la foto se proyecta con la posición en el mundo y se torcería.
+- Un arma que no es arco ("Espada") va rígida a la mano más cercana; el puño, con "Brazo"
+  en el nombre, sigue al brazo separado.
