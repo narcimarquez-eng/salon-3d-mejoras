@@ -886,3 +886,6 @@ Mira el script más parecido antes de empezar uno nuevo:
   materiales; comprueba las etiquetas en Python.
 - Resultado en la tortuga: un brazalete por pata en vez de dos; quedan manchas claras en la
   cara interior de las patas (ninguna foto la ve).
+- Animación automática de cuadrúpedo en la tortuga: Correr, Atacar y Sentarse estiran la piel
+  bajo la barriga (patas muy cortas bajo un caparazón grande). Pasa igual con una sola pieza:
+  no es por las partes, es el reparto de pesos por cercanía.

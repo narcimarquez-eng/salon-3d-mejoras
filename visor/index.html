@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor de personajes</title>
-<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: la tortuga-rinoceronte, el ciervo felino de astas (cuadrúpedo) con y sin repaso, el robot alado con y sin repaso, el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
+<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: la tortuga-rinoceronte (pintada por partes y de una pieza), el ciervo felino de astas (cuadrúpedo) con y sin repaso, el robot alado con y sin repaso, el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -64,8 +64,10 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
-  {id: 'tortuga', nombre: 'Tortuga-rinoceronte', nota: '6 vistas (con la de abajo) y profundidad; con repaso (piel de las patas más limpia)',
+  {id: 'tortuga', nombre: 'Tortuga-rinoceronte', nota: '6 vistas y profundidad; piel por partes: cada zona solo con las fotos que la ven (sin brazaletes dobles)',
    quieto: '../tortuga_rino/tortuga_rino.glb', animado: '../tortuga_rino/tortuga_rino_animado.glb'},
+  {id: 'tortuga_una', nombre: 'Tortuga-rinoceronte de una pieza', nota: 'Antes de pintar por partes: la foto de frente atraviesa el cuerpo (sin animar)',
+   quieto: '../tortuga_rino/comparacion/tortuga_rino_sin_partes.glb', animado: '../tortuga_rino/comparacion/tortuga_rino_sin_partes.glb'},
   {id: 'tortuga_sin', nombre: 'Tortuga-rinoceronte sin repaso', nota: 'La primera versión (sin animar)',
    quieto: '../tortuga_rino/comparacion/tortuga_rino_sin_repaso.glb', animado: '../tortuga_rino/comparacion/tortuga_rino_sin_repaso.glb'},
   {id: 'ciervo', nombre: 'Ciervo felino', nota: '5 vistas y profundidad, forma tallada en volumen; con repaso (astas enteras, cola)',
@@ -93,7 +95,9 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
-  'tortuga_rino.glb': '/_blob/1b206e2d3150da88fbc433fdd7bef622',
+  'tortuga_rino.glb': '/_blob/c66d417f2710c8ade260b54842b3db3f',
+  'tortuga_rino_animado.glb': '/_blob/4555601439c6bc0e472c903237b7331b',
+  'tortuga_rino_sin_partes.glb': '/_blob/39b36bbf426abf59a334743313b2e5a9',
   'tortuga_rino_sin_repaso.glb': '/_blob/a444aed9da694641aca3a73573cdb25e',
   'ciervo_felino_animado.glb': '/_blob/17ae4958a890a3c59441709a4560aac0',
   'ciervo_felino.glb': '/_blob/8f16cf023e76fa02e17c371a09f32071',
@@ -141,7 +145,7 @@ const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
   {sel: 'tortuga', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'ciervo', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'tortuga_una', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);
