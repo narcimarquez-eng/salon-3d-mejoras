@@ -1,10 +1,13 @@
-import json, sys
+import json, sys, os
+import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '.claude', 'skills', 'salon3d-glb', 'scripts'))
+from pintar_por_partes import partes
 d=json.load(open(sys.argv[1])); out=sys.argv[2]
 ESC=0.0036
 def lista(nombre, vals, por=24):
     s=[nombre+' = [']
     for i in range(0,len(vals),por):
-        s.append('    '+', '.join(str(v) for v in vals[i:i+por])+',')
+        s.append('    '+','.join(str(v) for v in vals[i:i+por])+',')
     s.append(']')
     return '\n'.join(s)
 cab='''import bpy
@@ -100,7 +103,6 @@ def material_foto(nombre, vistas, rugosidad=0.85):
     mat.color_map_views = vistas
     return mat
 
-m_cuerpo = material_foto("TR_Piel", [V_PERFIL, V_CENITAL, V_FRENTE, V_ESPALDA, V_ABAJO])
 
 # ==========================================
 # 2. MALLAS (vértices en mm: x, y, z; caras: tríos de índices)
@@ -114,11 +116,62 @@ def montar(nombre, V, F, mat):
         caras.append((F[i], F[i + 1], F[i + 2]))
     return malla(nombre, verts, caras, mat)
 
-'''
-partes=[cab]
-partes.append(lista('CUERPO_V', d['cuerpo']['v'])); partes.append(lista('CUERPO_F', d['cuerpo']['f'],30))
+def montar_parte(nombre, V, F, N, mat):
+    # N: normal de cada vértice calculada con el cuerpo entero (x100), para que las
+    # costuras entre partes no se noten al sombrear
+    verts = []
+    normales = []
+    for i in range(0, len(V), 3):
+        verts.append((V[i] * 0.001, V[i + 1] * 0.001, V[i + 2] * 0.001))
+        normales.append((N[i] * 0.01, N[i + 1] * 0.01, N[i + 2] * 0.01))
+    caras = []
+    for i in range(0, len(F), 3):
+        caras.append((F[i], F[i + 1], F[i + 2]))
+    me = bpy.data.meshes.new(nombre)
+    me.from_pydata(verts, [], caras)
+    me.normals_split_custom_set_from_vertices(normales)
+    obj = bpy.data.objects.new(nombre, me)
+    bpy.context.collection.objects.link(obj)
+    return asignar_mat(obj, mat)
 
-partes.append('''
-montar("TR_Cuerpo", CUERPO_V, CUERPO_F, m_cuerpo)
+'''
+partes_txt=[cab]
+
+partes_txt.append('''
+PARTES_PLACEHOLDER
 ''')
-open(out,'w').write('\n'.join(partes)); print('ok')
+# --- partes según visibilidad
+E=0.0042; CX=200.0; CXE=1608.0; CT=1976.5; CB=2354.0; KY=0.925; Y_REF=640.0; SUELO=560.0
+z_de=lambda f: (SUELO-f)*E
+y_cen=lambda f: (510.0+(f-225.0)/KY-Y_REF)*E
+VISTAS={
+ 'FRENTE': ['y',-1,0,0,310,596,(45-CX)*E,(355-CX)*E,z_de(30),z_de(626)],
+ 'PERFIL': ['x',0,310,0,845,596,(365-Y_REF)*E,(900-Y_REF)*E,z_de(30),z_de(626)],
+ 'ESPALDA': ['y',1,845,0,1155,596,(CXE-1453)*E,(CXE-1763)*E,z_de(30),z_de(626)],
+ 'CENITAL': ['zr',1,1155,0,1464,596,(CT-1822)*E,(CT-2131)*E,y_cen(30),y_cen(626)],
+ 'ABAJO': ['zr',-1,1464,0,1781,596,(2195-CB)*E,(2512-CB)*E,y_cen(30),y_cen(626)],
+}
+Vm=np.array(d['cuerpo']['v']).reshape(-1,3)/1000.0; Fm=np.array(d['cuerpo']['f']).reshape(-1,3)
+grupos=partes(Vm,Fm,VISTAS,frontal={'ABAJO':0.7,'FRENTE':0.5,'ESPALDA':0.5,'PERFIL':0.4,'CENITAL':0.4},relleno=list(VISTAS))
+import trimesh
+NRM=trimesh.Trimesh(Vm,Fm,process=False).vertex_normals
+# juntar las partes pequeñas con la grande más parecida
+grandes=[g for g in grupos if len(g[1])>=300]; peques=[g for g in grupos if len(g[1])<300]
+for nm,ix in peques:
+    j=max(range(len(grandes)),key=lambda k:(len(grandes[k][0]&nm)-0.5*len(grandes[k][0]^nm),len(grandes[k][1])))
+    grandes[j]=(grandes[j][0],np.r_[grandes[j][1],ix])
+lineas=['# Cada parte solo toma la piel de las fotos que la ven sin nada delante','# (pintar_por_partes.py): así la foto de frente no pinta las patas traseras ni la de','# perfil el lado tapado.']
+ORDEN=['PERFIL','CENITAL','FRENTE','ESPALDA','ABAJO']
+for k,(nm,ix) in enumerate(grandes):
+    vs=[n for n in ORDEN if n in nm]
+    print('parte',k,len(ix),vs)
+    caras=Fm[ix]
+    usados,inv=np.unique(caras.ravel(),return_inverse=True)
+    Vp=np.array(d['cuerpo']['v']).reshape(-1,3)[usados].ravel().tolist()
+    Np=np.round(NRM[usados]*100).astype(int).ravel().tolist()
+    lineas.append(lista('PARTE_%d_V'%k,Vp))
+    lineas.append(lista('PARTE_%d_F'%k,inv.tolist(),30))
+    lineas.append(lista('PARTE_%d_N'%k,Np))
+    lineas.append('montar_parte("TR_Cuerpo_%d", PARTE_%d_V, PARTE_%d_F, PARTE_%d_N, material_foto("TR_Piel_%d", [%s]))'%(k,k,k,k,k,', '.join('V_'+n for n in vs)))
+txt='\n'.join(partes_txt).replace('PARTES_PLACEHOLDER','\n'.join(lineas))
+open(out,'w').write(txt); print('ok')

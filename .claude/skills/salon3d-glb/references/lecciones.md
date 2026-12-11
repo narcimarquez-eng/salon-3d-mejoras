@@ -857,3 +857,32 @@ Mira el script más parecido antes de empezar uno nuevo:
 - Siluetas (IoU sin reescalar): frente 0,962, perfil 0,930, espalda 0,954. Repaso: manchas
   claras en los costados de las patas por las vistas de frente y de abajo; perfil a 1,7,
   frente y espalda a 1,0, abajo a 0,5.
+
+### Piel por partes según lo que ve cada foto (`scripts/pintar_por_partes.py`)
+
+- **Problema**: `mat.color_map_views` proyecta cada foto a través de todo el modelo, sin saber
+  qué está tapado. La foto de frente pinta las patas delanteras y, atravesándolas, también las
+  traseras; con perfil a `lado 0` cada pata recibe también la de enfrente. Salían brazaletes,
+  ojos o garras repetidos ("cosas dobles").
+- **Arreglo**: `partes(V, F, VISTAS, frontal=..., relleno=...)` hace un z-buffer de la malla en
+  cada vista (en píxeles del atlas, con los mismos números que las vistas del script) y agrupa
+  los triángulos según qué fotos los ven sin nada delante. Cada grupo es una pieza con su
+  material y solo esas vistas. Ejemplo y montaje: `tortuga_rino/escribir_script.py`.
+- Hace falta **suavizar** la visibilidad entre triángulos vecinos (6 vueltas): sin eso salían
+  motas sueltas con otra foto.
+- `frontal`: una foto que ve la superficie muy de canto la estira; por debajo de ese coseno
+  cuenta menos (frente y espalda 0,5; perfil y cenital 0,4; abajo 0,7, porque en la de abajo
+  las patas están abiertas y pintaba rayas en sus costados).
+- `relleno`: lo que no ve ninguna foto (cara interior de las patas) se pinta con todas las
+  vistas, como antes. Rellenarlo solo con el perfil o solo con la de abajo dejaba rayas.
+- Las piezas llevan la **normal de cada vértice calculada con el cuerpo entero**
+  (`mesh.normals_split_custom_set_from_vertices`, con la malla, no con `obj.data`), así las
+  costuras entre partes no se notan al sombrear.
+- El motor no entiende `in` con diccionarios (`if a not in d`): renumera los vértices de cada
+  parte en Python al generar el script.
+- Scripts de más de 1 MB: `TIEMPO_PEGAR=900000` en `capturar_y_exportar.cjs` (pegar el texto
+  y que se active el botón tarda minutos si hay otra captura en marcha a la vez).
+- Pintar las partes con colores planos para depurarlas engaña: la app repite colores entre
+  materiales; comprueba las etiquetas en Python.
+- Resultado en la tortuga: un brazalete por pata en vez de dos; quedan manchas claras en la
+  cara interior de las patas (ninguna foto la ve).
