@@ -889,3 +889,23 @@ Mira el script más parecido antes de empezar uno nuevo:
 - Animación automática de cuadrúpedo en la tortuga: Correr, Atacar y Sentarse estiran la piel
   bajo la barriga (patas muy cortas bajo un caparazón grande). Pasa igual con una sola pieza:
   no es por las partes, es el reparto de pesos por cercanía.
+
+### Solo la pata cercana en frente y espalda (tortuga y ciervo)
+
+- **Problema**: en la vista de frente asoman las patas traseras por los lados de las
+  delanteras (y en la de espalda, las delanteras). La silueta de frente/espalda las sumaba y
+  cada pata salía más ancha (en la tortuga, parecido con la pata real 0,70 de frente y 0,67 de
+  espalda).
+- **Arreglo**: a la altura de las patas, la silueta de frente y de espalda se toma solo con el
+  gris cercano del mapa de profundidad (la pata lejana sale más oscura): `fb_sil` en
+  `tortuga_rino/generar_forma.py` y `ciervo_felino/generar_forma.py` (`SOLO_CERCANAS`).
+  Tortuga: 0,99 de frente y 0,93 de espalda.
+- **El corte cambia en cada vista**: mira el histograma de grises de las filas de las patas y
+  corta en el hueco. Tortuga: 100 en frente y espalda. Ciervo: 110 de frente y 160 de espalda
+  (de espalda la pata lejana tiene un gris medio, 100-160).
+- La cola cuelga entre las patas pero está detrás: se queda porque detrás del centro se usa la
+  silueta de espalda, donde es clara.
+- En el perfil ya se hacía (regla de patas lejanas): ahora empieza más arriba (fila 440 en la
+  tortuga), que quedaban trozos del muslo lejano bajo la barriga.
+- No hace falta pedir a la IA de imágenes que quite las patas lejanas: rompería el acuerdo
+  entre vistas. Ayuda pedir que en el perfil las patas cercanas y lejanas no se tapen.

@@ -64,14 +64,18 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
-  {id: 'tortuga', nombre: 'Tortuga-rinoceronte', nota: '6 vistas y profundidad; piel por partes: cada zona solo con las fotos que la ven (sin brazaletes dobles)',
+  {id: 'tortuga', nombre: 'Tortuga-rinoceronte', nota: '6 vistas y profundidad; piel por partes y solo la pata cercana (patas con su anchura real)',
    quieto: '../tortuga_rino/tortuga_rino.glb', animado: '../tortuga_rino/tortuga_rino_animado.glb'},
+  {id: 'tortuga_anchas', nombre: 'Tortuga-rinoceronte, patas anchas', nota: 'Antes: a cada pata se le sumaba el trozo de la de detrás (sin animar)',
+   quieto: '../tortuga_rino/comparacion/tortuga_rino_patas_anchas.glb', animado: '../tortuga_rino/comparacion/tortuga_rino_patas_anchas.glb'},
   {id: 'tortuga_una', nombre: 'Tortuga-rinoceronte de una pieza', nota: 'Antes de pintar por partes: la foto de frente atraviesa el cuerpo (sin animar)',
    quieto: '../tortuga_rino/comparacion/tortuga_rino_sin_partes.glb', animado: '../tortuga_rino/comparacion/tortuga_rino_sin_partes.glb'},
   {id: 'tortuga_sin', nombre: 'Tortuga-rinoceronte sin repaso', nota: 'La primera versión (sin animar)',
    quieto: '../tortuga_rino/comparacion/tortuga_rino_sin_repaso.glb', animado: '../tortuga_rino/comparacion/tortuga_rino_sin_repaso.glb'},
-  {id: 'ciervo', nombre: 'Ciervo felino', nota: '5 vistas y profundidad, forma tallada en volumen; con repaso (astas enteras, cola)',
+  {id: 'ciervo', nombre: 'Ciervo felino', nota: '5 vistas y profundidad, forma tallada en volumen; solo la pata cercana (patas con su anchura real)',
    quieto: '../ciervo_felino/ciervo_felino.glb', animado: '../ciervo_felino/ciervo_felino_animado.glb'},
+  {id: 'ciervo_anchas', nombre: 'Ciervo felino, patas anchas', nota: 'Antes: a cada pata se le sumaba el trozo de la de detrás (sin animar)',
+   quieto: '../ciervo_felino/comparacion/ciervo_felino_patas_anchas.glb', animado: '../ciervo_felino/comparacion/ciervo_felino_patas_anchas.glb'},
   {id: 'ciervo_sin', nombre: 'Ciervo felino sin repaso', nota: 'La primera versión (sin animar)',
    quieto: '../ciervo_felino/comparacion/ciervo_felino_sin_repaso.glb', animado: '../ciervo_felino/comparacion/ciervo_felino_sin_repaso.glb'},
   {id: 'robot', nombre: 'Robot alado', nota: '7 vistas con repaso: mochila unida a la espalda, botas largas',
@@ -145,7 +149,7 @@ const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
   {sel: 'tortuga', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'tortuga_una', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'tortuga_anchas', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);

@@ -71,8 +71,17 @@ for y in range(520,850,4):
 p=np.array(pares); sol=np.linalg.lstsq(np.c_[p[:,0],p[:,1],np.ones(len(p))],p[:,2],rcond=None)[0]
 A1=(sol[0],sol[2],sol[1]); print('perfil: x = %.3f*gris %+.4f*y %+.1f'%(sol[0],sol[1],sol[2]))
 # --- siluetas
-front=samp(M, Zs[:,None], (Xs+CX)[None,:])[:,None,:]
-back=samp(M, Zs[:,None], (S_FB-(Xs+CX))[None,:])[:,None,:]
+# Solo patas cercanas: de frente asoman las traseras por los lados de las delanteras (y de
+# espalda, las delanteras); salen oscuras en la profundidad (< 100) y ensanchaban cada pata.
+SOLO_CERCANAS = True
+MN = M & (D >= 100)
+def fb_sil(cols):
+    s_all = samp(M, Zs[:,None], cols)
+    if not SOLO_CERCANAS: return s_all
+    s_near = samp(MN, Zs[:,None], cols)
+    return np.where((Zs > 440)[:,None], s_near, s_all)
+front=fb_sil((Xs+CX)[None,:])[:,None,:]
+back=fb_sil((S_FB-(Xs+CX))[None,:])[:,None,:]
 prof=samp(M, Zs[:,None], Ys[None,:])[:,:,None]
 trow=R0+(Ys-Y0)*KY
 top=samp(M, trow[:,None], (CT-Xs)[None,:])[None,:,:]
@@ -111,7 +120,7 @@ def tallar(occ,v,ab,lim=None):
     if lim is not None: cut&=lim
     if v=='p1':
         cut&=~COLA.ravel()[pix]   # la cola está en el plano medio aunque salga oscura
-        far=((D<120)&(D>20)&~COLA).ravel()[pix]&(Z>BARRIGA-5)
+        far=((D<120)&(D>20)&~COLA).ravel()[pix]&(Z>(440 if SOLO_CERCANAS else BARRIGA-5))
         cut|=far&(X>-4)
     return occ&~cut
 occ=tallar(occ,'p1',A1,Z<440)   # por debajo, los muslos: el gris de las patas traseras no casa

@@ -70,13 +70,23 @@ import pickle,sys
 K=0.77; R0=50.0
 F={'p1':P1_FIT}
 Z=Zs[:,None,None]; Y=Ys[None,:,None]; X=Xs[None,None,:]
-front=samp(M, Zs[:,None], (Xs+CX)[None,:])[:,None,:]
+# Solo patas cercanas en frente y espalda: de frente asoman las traseras por dentro de las
+# delanteras (gris < 110) y de espalda las delanteras por fuera de las traseras (gris < 160);
+# sumadas, cada pata salía más ancha. Por debajo de la fila 390 solo cuenta la pata cercana.
+SOLO_CERCANAS = True
+_cc = np.indices(D.shape)[1]
+MN = M & (D >= np.where(_cc < 1000, 110, 160))
+def fb_sil(cols):
+    s_all = samp(M, Zs[:,None], cols)
+    if not SOLO_CERCANAS: return s_all
+    return np.where((Zs > 390)[:,None], samp(MN, Zs[:,None], cols), s_all)
+front=fb_sil((Xs+CX)[None,:])[:,None,:]
 prof=samp(M, Zs[:,None], Ys[None,:])[:,:,None]
 toprow=R0+(Ys-435)*K; topcol=CT-Xs*K
 top=samp(M, toprow[:,None], topcol[None,:])[None,:,:]
 MT=MET>110
 ant=(samp(MT, Zs[:,None], (Xs+CX)[None,:])[:,None,:] & samp(MT, Zs[:,None], Ys[None,:])[:,:,None])
-back=samp(M, Zs[:,None], (S_FB-(Xs+CX))[None,:])[:,None,:]
+back=fb_sil((S_FB-(Xs+CX))[None,:])[:,None,:]
 fb=np.where(Z<400, front&back, np.where(Y<780, front, back))
 # cola: en el perfil tiene un gris intermedio (está en el plano medio, entre las patas cercanas y las lejanas)
 rr,cc=np.indices(D.shape)
