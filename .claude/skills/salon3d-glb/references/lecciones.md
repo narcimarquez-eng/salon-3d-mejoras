@@ -837,3 +837,23 @@ Mira el script más parecido antes de empezar uno nuevo:
   poner), espalda 0,902 → 0,917.
 - `capturar_y_exportar.cjs`: pegar un script de 1 MB en el editor tarda más de 30 s; `fill`
   tiene ahora 240 s de margen.
+
+## Tortuga-rinoceronte: hoja de 6 vistas con la de abajo (`tortuga_rino/`)
+
+- Mismo volumen tallado que el ciervo felino (`tortuga_rino/generar_forma.py`), más la vista
+  de abajo. **En la vista de abajo las patas están dibujadas abiertas hacia fuera** (otra
+  postura): su silueta y su profundidad vaciaban las patas. Solo se usa para la cara inferior
+  del caparazón y la barriga (píxeles sin patas, gris < 200, y por encima de la fila 435) y,
+  con poco peso (0,5), para la piel de lo que mira al suelo (el peto de tortuga).
+- La cenital y la de abajo dibujan la cabeza en otra perspectiva: sus siluetas solo recortan
+  detrás de la columna 480, y nunca el cuerno ni los cristales (turquesa en la foto).
+- **Mide la línea de la barriga**: la tomé en la fila 445 y la barriga real baja a la 476; entre
+  las dos quedaba una lámina ancha y las patas despegadas del cuerpo.
+- El gris del perfil se oscurece hacia la grupa: ajuste con un término en y
+  (x = a·gris + c·y + b). Aun así los muslos traseros no casan: el perfil solo talla por encima
+  de la fila 440 y por debajo se redondea (superelipse de grado 4 y elipse en las patas).
+- La cola sale oscura como una pata lejana pero está en el plano medio: se excluye del tallado
+  del perfil y de la regla de patas lejanas.
+- Siluetas (IoU sin reescalar): frente 0,962, perfil 0,930, espalda 0,954. Repaso: manchas
+  claras en los costados de las patas por las vistas de frente y de abajo; perfil a 1,7,
+  frente y espalda a 1,0, abajo a 0,5.

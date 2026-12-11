@@ -1,0 +1,25 @@
+{
+ "frente": {
+  "col_hoja": 45,
+  "col_atlas": 0
+ },
+ "perfil": {
+  "col_hoja": 365,
+  "col_atlas": 310
+ },
+ "espalda": {
+  "col_hoja": 1453,
+  "col_atlas": 845
+ },
+ "cenital": {
+  "col_hoja": 1822,
+  "col_atlas": 1155
+ },
+ "abajo": {
+  "col_hoja": 2195,
+  "col_atlas": 1464
+ },
+ "fila0": 30,
+ "ancho": 1781,
+ "alto": 596
+}
