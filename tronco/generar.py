@@ -15,7 +15,8 @@ espejo de A) y vista de arriba (el corte con los anillos).
 
 Uso: python3 tronco/generar.py   (escribe tronco/tronco.py y public/textures/tronco_atlas*.jpg)
 """
-import json, math, os
+import json, math, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -92,7 +93,7 @@ def z_de(fila):
 
 
 # ---------------- cuerpo
-SEG = 40
+SEG = 48
 filas = list(range(R0, R1 + 1, 6))
 if filas[-1] != R1 - 1:
     filas[-1] = R1 - 1
@@ -142,7 +143,33 @@ n = np.cross(Vc[Fc[:, 1]] - Vc[Fc[:, 0]], Vc[Fc[:, 2]] - Vc[Fc[:, 0]])
 cen = Vc[Fc].mean(1); eje = np.c_[np.zeros(len(cen)), np.zeros(len(cen)), cen[:, 2]]
 if (n * (cen - eje) * np.array([1, 1, 0])).sum(1).mean() < 0:
     Fc = Fc[:, [0, 2, 1]]
+volteado = bool((np.array(caras)[:, 0] != Fc[:, 0]).any() or (np.array(caras)[:, 1] != Fc[:, 1]).any())
 cuerpo = (cuerpo[0], [tuple(f) for f in Fc.tolist()])
+
+# ---------------- cuerpo con la corteza desenrollada (UV: u = ángulo, v = altura)
+import trimesh
+import corteza
+NRM = trimesh.Trimesh(np.array(cuerpo[0]), np.array(cuerpo[1]), process=False).vertex_normals
+uv_V = []; uv_N = []; uv_UV = []; uv_F = []
+ani_uv = []
+for i, f in enumerate(filas):
+    idx = []
+    for s_ in range(SEG + 1):          # la última columna repite la primera con u = 1
+        k = anillos[i][s_ % SEG]
+        idx.append(len(uv_V)); uv_V.append(verts[k]); uv_N.append(tuple(NRM[k]))
+        uv_UV.append((s_ / SEG, 1.0 - (f - R0) / float(R1 - R0)))
+    ani_uv.append(idx)
+for a, b in zip(ani_uv[:-1], ani_uv[1:]):
+    for s_ in range(SEG):
+        t1 = (a[s_], b[s_], b[s_ + 1]); t2 = (a[s_], b[s_ + 1], a[s_ + 1])
+        if volteado:
+            t1 = (t1[0], t1[2], t1[1]); t2 = (t2[0], t2[2], t2[1])
+        uv_F += [t1, t2]
+_idx = nd.distance_transform_edt(~nd.binary_erosion(M, iterations=2), return_distances=False, return_indices=True)
+I_lleno = I[_idx[0], _idx[1]]   # el fondo blanco toma el color de la corteza más cercana
+corteza.hacer(I_lleno, R0, R1, {'A': (LmA, RmA), 'B': (LmB, RmB), 'C': (LmC, RmC), 'D': (LmD, RmD)},
+              RAIZ + '/public/tronco/corteza.jpg')
+print('corteza desenrollada: public/tronco/corteza.jpg')
 
 # ---------------- muñones
 mA = munones(*VIS['A'], LA, RA, LmA, RmA)
@@ -284,6 +311,6 @@ def vista_disco(tap, lado):
 VISTAS['ARRIBA'] = vista_disco(tapa_arriba, 1)
 VISTAS['ABAJO'] = vista_disco(tapa_abajo, -1)
 
-json.dump(dict(cuerpo=cuerpo, ramas=[ramas_V, ramas_F], tapa_arriba=tapa_arriba[:2], tapa_abajo=tapa_abajo[:2],
+json.dump(dict(cuerpo_uv=[uv_V, uv_F, uv_N, uv_UV], cuerpo=cuerpo, ramas=[ramas_V, ramas_F], tapa_arriba=tapa_arriba[:2], tapa_abajo=tapa_abajo[:2],
                vistas=VISTAS, atlas=[AW, AH], munones=lista), open(AQUI + '/forma.json', 'w'))
 print('cuerpo', len(cuerpo[1]), 'ramas', len(ramas_F), 'tris')

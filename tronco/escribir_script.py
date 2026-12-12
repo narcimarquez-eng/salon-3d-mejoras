@@ -39,8 +39,8 @@ import math
 # y del costado, con su grosor, largo e inclinación medidos en la foto; los que salen a la
 # misma altura en las dos vistas son uno solo en diagonal. Tapas: el corte de la vista de arriba.
 # Medidas aproximadas: 2,5 m de alto y unos 28 cm de grueso (la hoja no trae escala).
-# Piel: las 4 vistas proyectadas (public/textures/tronco_atlas.jpg) y el disco de madera en las
-# tapas. Rugosidad: tronco_atlas_mr.jpg (verde; las grietas más rugosas), nada metálico.
+# Piel: la corteza desenrollada (public/tronco/corteza.jpg: las 4 fotos en una sola imagen, sin
+# franjas a 45 grados), las fotos proyectadas en los muñones y el disco de madera en las tapas. Rugosidad: tronco_atlas_mr.jpg (verde; las grietas más rugosas), nada metálico.
 # Ejes: X = ancho del frente, Y = fondo, Z = altura.
 # ==============================================================================
 bpy.ops.object.select_all(action='SELECT')
@@ -107,7 +107,43 @@ cab += 'V_ESPALDA = %s     # cámara en +Y (espejo del frente)\n' % vt('ESPALDA'
 cab += 'V_ARRIBA = %s      # el corte, desde arriba\n' % vt('ARRIBA')
 cab += 'V_ABAJO = %s       # el mismo disco en la tapa de abajo\n' % vt('ABAJO')
 cab += '''
+# Muñones: las 4 fotos proyectadas
 CORTEZA = material_foto("TR_Corteza", [V_FRENTE, V_COSTADO, V_COSTADO2, V_ESPALDA])
+
+# Tronco: la corteza desenrollada (tronco/corteza.py), una sola imagen alrededor: u = ángulo,
+# v = altura. Cada foto pone su cuarto, con el tono igualado y la costura por las grietas.
+CORTEZA_UV = bpy.data.materials.new(name="TR_Corteza_Tronco")
+CORTEZA_UV.use_nodes = True
+bsdf_c = CORTEZA_UV.node_tree.nodes.get("Principled BSDF")
+bsdf_c.inputs["Roughness"].default_value = 0.92
+bsdf_c.inputs["Metallic"].default_value = 0.0
+tex_c = CORTEZA_UV.node_tree.nodes.new('ShaderNodeTexImage')
+tex_c.image = bpy.data.images.load("tronco/corteza.jpg")
+CORTEZA_UV.node_tree.links.new(tex_c.outputs['Color'], bsdf_c.inputs['Base Color'])
+
+def montar_uv(nombre, V, F, N, UV, mat):
+    # V en mm, N normales x100 por vértice, UV x10000 por vértice
+    verts = []
+    normales = []
+    for i in range(0, len(V), 3):
+        verts.append((V[i] * 0.001, V[i + 1] * 0.001, V[i + 2] * 0.001))
+        normales.append((N[i] * 0.01, N[i + 1] * 0.01, N[i + 2] * 0.01))
+    caras = []
+    uvs = []
+    for i in range(0, len(F), 3):
+        caras.append((F[i], F[i + 1], F[i + 2]))
+        for j in range(3):
+            k = F[i + j]
+            uvs.append(UV[k * 2] * 0.0001)
+            uvs.append(UV[k * 2 + 1] * 0.0001)
+    me = bpy.data.meshes.new(nombre)
+    me.from_pydata(verts, [], caras)
+    capa = me.uv_layers.new(name="UVMap")
+    capa.data.foreach_set("uv", uvs)
+    me.normals_split_custom_set_from_vertices(normales)
+    obj = bpy.data.objects.new(nombre, me)
+    bpy.context.collection.objects.link(obj)
+    return asignar_mat(obj, mat)
 CORTE_ARRIBA = material_foto("TR_Corte_Arriba", [V_ARRIBA], 0.8)
 CORTE_ABAJO = material_foto("TR_Corte_Abajo", [V_ABAJO], 0.8)
 
@@ -116,9 +152,12 @@ CORTE_ABAJO = material_foto("TR_Corte_Abajo", [V_ABAJO], 0.8)
 # ==========================================
 '''
 partes = [cab]
-partes.append(lista('TRONCO_V', mm(d['cuerpo'][0])))
-partes.append(lista('TRONCO_F', plano(d['cuerpo'][1])))
-partes.append('montar("TR_Tronco", TRONCO_V, TRONCO_F, CORTEZA)\n')
+cu = d['cuerpo_uv']
+partes.append(lista('TRONCO_V', mm(cu[0])))
+partes.append(lista('TRONCO_F', plano(cu[1])))
+partes.append(lista('TRONCO_N', [int(round(c * 100)) for n in cu[2] for c in n]))
+partes.append(lista('TRONCO_UV', [int(round(c * 10000)) for uv in cu[3] for c in uv]))
+partes.append('montar_uv("TR_Tronco", TRONCO_V, TRONCO_F, TRONCO_N, TRONCO_UV, CORTEZA_UV)\n')
 partes.append('# Muñones de ramas cortadas (%d)' % len(d['munones']))
 partes.append(lista('RAMAS_V', mm(d['ramas'][0])))
 partes.append(lista('RAMAS_F', plano(d['ramas'][1])))

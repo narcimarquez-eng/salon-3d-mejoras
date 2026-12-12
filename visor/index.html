@@ -64,8 +64,10 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
-  {id: 'tronco', nombre: 'Tronco', nota: '5 vistas (sin profundidad): muñones de ramas medidos en la foto y corte con anillos',
+  {id: 'tronco', nombre: 'Tronco', nota: '5 vistas (sin profundidad): corteza desenrollada sin costuras, muñones medidos en la foto y corte con anillos',
    quieto: '../tronco/tronco.glb', animado: '../tronco/tronco.glb'},
+  {id: 'tronco_proy', nombre: 'Tronco, fotos proyectadas', nota: 'Antes: las fotos proyectadas se juntaban a 45 grados con una línea',
+   quieto: '../tronco/comparacion/tronco_fotos_proyectadas.glb', animado: '../tronco/comparacion/tronco_fotos_proyectadas.glb'},
   {id: 'tortuga', nombre: 'Tortuga-rinoceronte', nota: '6 vistas y profundidad; piel por partes y solo la pata cercana (patas con su anchura real)',
    quieto: '../tortuga_rino/tortuga_rino.glb', animado: '../tortuga_rino/tortuga_rino_animado.glb'},
   {id: 'tortuga_anchas', nombre: 'Tortuga-rinoceronte, patas anchas', nota: 'Antes: a cada pata se le sumaba el trozo de la de detrás (sin animar)',
@@ -101,7 +103,8 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
-  'tronco.glb': '/_blob/29e8a9fafde42485d9d389a7725b064f',
+  'tronco.glb': '/_blob/f2fd583a8185b67b069374ef3890bb6b',
+  'tronco_fotos_proyectadas.glb': '/_blob/0c9f42a9047a2ee514265dbe2680bf7b',
   'ciervo_felino_patas_anchas.glb': '/_blob/e8cdf324c644ff0416f12d603d67c667',
   'tortuga_rino_patas_anchas.glb': '/_blob/0613a6c7a719b46cd996e9ae6f2813da',
   'tortuga_rino.glb': '/_blob/de200f91bd75cffdf8c8b183c061f61e',
@@ -154,7 +157,7 @@ const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
   {sel: 'tronco', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'tortuga_anchas', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'tronco_proy', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);

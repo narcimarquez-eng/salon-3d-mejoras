@@ -924,3 +924,13 @@ Mira el script más parecido antes de empezar uno nuevo:
   medirlo: las líneas oscuras lo partían) y en materiales aparte, para que la vista de arriba
   no pinte los muñones.
 - 13.330 triángulos, 0,72 MB. Escala supuesta (2,5 m): la hoja no trae medidas.
+- **Costuras a 45 grados** (dos fotos distintas mezcladas): `tronco/corteza.py` desenrolla la
+  corteza en una sola imagen (u = ángulo del anillo, v = altura) y la pone con UV propias
+  (`ShaderNodeTexImage`, como el pino). Cada foto da su cuarto con el aplastamiento corregido
+  (el punto del anillo se busca con el borde y centro de su fila), el tono se iguala (media y
+  contraste del centro de cada foto) y la costura va por las grietas: en cada fila, entre 25 y
+  65 grados, donde las dos fotos se parecen y la corteza es oscura, con una línea continua
+  (programación dinámica) y fundido de 3 px. Rellena antes el fondo blanco con el color más
+  cercano (salía una mancha blanca junto a un muñón). La columna de la vuelta se repite con
+  u = 1 y las normales vienen del tronco cerrado.
+- La exportación guarda esa textura como PNG (1 MB): `scripts/png_a_jpg_glb.py` la pasa a JPEG.
