@@ -909,3 +909,18 @@ Mira el script más parecido antes de empezar uno nuevo:
   tortuga), que quedaban trozos del muslo lejano bajo la barriga.
 - No hace falta pedir a la IA de imágenes que quite las patas lejanas: rompería el acuerdo
   entre vistas. Ayuda pedir que en el perfil las patas cercanas y lejanas no se tapen.
+
+## Tronco con muñones desde 5 vistas sin profundidad (`tronco/`)
+
+- La hoja traía frente, costado, otro costado, espalda y arriba; la espalda y el otro costado
+  eran el **espejo exacto** del frente y del costado (compruébalo comparando las siluetas):
+  solo hay dos siluetas independientes.
+- Cuerpo: un anillo elíptico por altura (ancho y centro en x del frente, en y del costado);
+  el borde del tronco es la mediana móvil del borde (61 filas), así los muñones no lo ensanchan.
+- Muñones: lo que sobresale de esa mediana, como conos con grosor, largo e inclinación de la
+  foto. El grosor se mide donde empieza a sobresalir (> 1,5 px), no solo en la punta (salían
+  finos). Uno del frente y otro del costado a la misma altura son el mismo, en diagonal.
+- Tapas con el disco de madera de la vista de arriba (une los anillos con un cierre antes de
+  medirlo: las líneas oscuras lo partían) y en materiales aparte, para que la vista de arriba
+  no pinte los muñones.
+- 13.330 triángulos, 0,72 MB. Escala supuesta (2,5 m): la hoja no trae medidas.

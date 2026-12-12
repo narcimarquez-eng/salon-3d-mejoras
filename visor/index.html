@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor de personajes</title>
-<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: la tortuga-rinoceronte (pintada por partes y de una pieza), el ciervo felino de astas (cuadrúpedo) con y sin repaso, el robot alado con y sin repaso, el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
+<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: el tronco con muñones de ramas, la tortuga-rinoceronte (pintada por partes y de una pieza), el ciervo felino de astas (cuadrúpedo) con y sin repaso, el robot alado con y sin repaso, el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -64,6 +64,8 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
+  {id: 'tronco', nombre: 'Tronco', nota: '5 vistas (sin profundidad): muñones de ramas medidos en la foto y corte con anillos',
+   quieto: '../tronco/tronco.glb', animado: '../tronco/tronco.glb'},
   {id: 'tortuga', nombre: 'Tortuga-rinoceronte', nota: '6 vistas y profundidad; piel por partes y solo la pata cercana (patas con su anchura real)',
    quieto: '../tortuga_rino/tortuga_rino.glb', animado: '../tortuga_rino/tortuga_rino_animado.glb'},
   {id: 'tortuga_anchas', nombre: 'Tortuga-rinoceronte, patas anchas', nota: 'Antes: a cada pata se le sumaba el trozo de la de detrás (sin animar)',
@@ -99,6 +101,7 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
+  'tronco.glb': '/_blob/29e8a9fafde42485d9d389a7725b064f',
   'ciervo_felino_patas_anchas.glb': '/_blob/e8cdf324c644ff0416f12d603d67c667',
   'tortuga_rino_patas_anchas.glb': '/_blob/0613a6c7a719b46cd996e9ae6f2813da',
   'tortuga_rino.glb': '/_blob/de200f91bd75cffdf8c8b183c061f61e',
@@ -150,7 +153,7 @@ const matPeana = new THREE.MeshStandardMaterial({color: 0x15130f, roughness: 0.9
 const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
-  {sel: 'tortuga', modelo: null, mixer: null, peana: null, x: 0},
+  {sel: 'tronco', modelo: null, mixer: null, peana: null, x: 0},
   {sel: 'tortuga_anchas', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
