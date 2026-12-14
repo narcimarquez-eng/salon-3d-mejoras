@@ -23,12 +23,15 @@
     "express": "^4.21.2",
     "firebase": "^13.1.0",
     "lucide-react": "^0.546.0",
+    "manifold-3d": "^4.0.0",
     "meshoptimizer": "1.1.1",
     "motion": "^12.23.24",
+    "pyodide": "^0.29.5",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "three": "^0.187.0",
-    "vite": "^8.3.0"
+    "vite": "^8.3.0",
+    "xatlas-wasm": "^0.2.0"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",

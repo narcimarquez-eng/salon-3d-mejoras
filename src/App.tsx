@@ -44,9 +44,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeMeshesByMaterial } from './utils/meshDeformer';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
-import { compressGlbWithDraco } from './utils/dracoCompress';
 import {
   Boxes,
   CodeXml,
@@ -69,6 +67,13 @@ import {
   ImagePlus,
 } from 'lucide-react';
 import HumanFromImagesPanel, { type HumanPanelResult } from './components/HumanFromImagesPanel';
+import { MpfbHumanPanel } from './components/MpfbHumanPanel';
+import {
+  type MpfbBuildResult,
+  type MpfbExpressions,
+  type MpfbHumanParams,
+} from './human/mpfbEngine';
+import { bakePbrForObject } from './utils/pbrBaker';
 import MonsterLoaderPanel from './components/MonsterLoaderPanel';
 import GlbZonesPanel, { type GlbSource } from './components/GlbZonesPanel';
 import GoogleDriveModal from './components/GoogleDriveModal';
@@ -101,7 +106,7 @@ import {
 } from './human/humanBodyTemplate';
 import type { HumanBuildOptions, HumanImageSet } from './human/buildHuman';
 import { createCreatureAnimationClips } from './human/creatureAnimations';
-import { rigQuadrupedFromObject, rigHumanoidFromObject, exportStaticMergedGLB, QuadrupedFacing } from './human/animateQuadruped';
+import { rigQuadrupedFromObject, rigHumanoidFromObject, QuadrupedFacing } from './human/animateQuadruped';
 import {
   averageSilhouettes,
   estimateOutlineThickness,
@@ -116,7 +121,6 @@ import {
   createSkeletonBones,
   type HumanRig,
 } from './human/humanRig';
-import { exportHumanToGLBBytes } from './human/exportHuman';
 import {
   initiateDownload,
   saveWithFilePicker,
@@ -125,11 +129,6 @@ import {
   triggerAnchorDownload,
   type PreparedDownload,
 } from './utils/reliableDownload';
-import {
-  analyzeGlbZones,
-  optimizeGlb,
-  type ZonePlan,
-} from './utils/glbZoneOptimizer';
 import {
   applyNormalSmoothingToModel,
   createComicOutlineMaterial,
@@ -140,50 +139,155 @@ import {
   BLENDER_SCRIPT_PRESETS,
   executeBlenderPythonScript,
   type BlenderCoordinateMode,
+  type BpyRuntimeMode,
   type ScriptExecutionResult,
 } from './utils/blenderPythonEngine';
+import { unwrapObjectUVs } from './utils/uvUnwrapper';
+import type { SkinMethod } from './utils/voxelSkinning';
 import type { MonsterTier } from './enemigos/enemyGenerator';
+import {
+  ENVIRONMENT_PRESETS,
+  StudioEnvironmentManager,
+  isEnvironmentPresetId,
+  type EnvironmentPresetId,
+} from './utils/environmentManager';
+import {
+  EXPORT_PRESET_SPECS,
+  exportSceneToGLB,
+  type ExportPresetId,
+} from './utils/glbExporter';
+import {
+  computeCleanModelBox,
+  createStudioApi,
+  type SalonStudioBridge,
+  type StudioRenderOptionsInput,
+  type StudioShadingMode,
+} from './utils/studioApi';
 
 const EXPORT_TIER_SPECS: Record<
   MonsterTier,
   { label: string; shortLabel: string; ratio: number; maxSize: number; jpegQuality: number }
 > = {
   completo: {
-    label: '💎 Completo (100%)',
-    shortLabel: 'Completo',
-    ratio: 1.0,
+    label: EXPORT_PRESET_SPECS.completo.label,
+    shortLabel: EXPORT_PRESET_SPECS.completo.shortLabel,
+    ratio: EXPORT_PRESET_SPECS.completo.triangleRatio,
     maxSize: 512,
-    jpegQuality: 0.92,
+    jpegQuality: EXPORT_PRESET_SPECS.completo.jpegQuality,
   },
   high: {
-    label: '✨ High (Alta · 75%)',
-    shortLabel: 'High',
-    ratio: 0.75,
-    maxSize: 384,
-    jpegQuality: 0.88,
+    label: EXPORT_PRESET_SPECS.high.label,
+    shortLabel: EXPORT_PRESET_SPECS.high.shortLabel,
+    ratio: EXPORT_PRESET_SPECS.high.triangleRatio,
+    maxSize: EXPORT_PRESET_SPECS.high.maxTextureSize,
+    jpegQuality: EXPORT_PRESET_SPECS.high.jpegQuality,
   },
   medium: {
-    label: '⚖️ Medium (Media · 50%)',
-    shortLabel: 'Medium',
-    ratio: 0.5,
-    maxSize: 256,
-    jpegQuality: 0.84,
+    label: EXPORT_PRESET_SPECS.medium.label,
+    shortLabel: EXPORT_PRESET_SPECS.medium.shortLabel,
+    ratio: EXPORT_PRESET_SPECS.medium.triangleRatio,
+    maxSize: EXPORT_PRESET_SPECS.medium.maxTextureSize,
+    jpegQuality: EXPORT_PRESET_SPECS.medium.jpegQuality,
   },
   low: {
-    label: '⚡ Low (Ligero · 28%)',
-    shortLabel: 'Low',
-    ratio: 0.28,
-    maxSize: 128,
-    jpegQuality: 0.78,
+    label: EXPORT_PRESET_SPECS.low.label,
+    shortLabel: EXPORT_PRESET_SPECS.low.shortLabel,
+    ratio: EXPORT_PRESET_SPECS.low.triangleRatio,
+    maxSize: EXPORT_PRESET_SPECS.low.maxTextureSize,
+    jpegQuality: EXPORT_PRESET_SPECS.low.jpegQuality,
   },
   minimum: {
-    label: '🪶 Minimum (Mínimo · 14%)',
-    shortLabel: 'Minimum',
-    ratio: 0.14,
-    maxSize: 64,
-    jpegQuality: 0.72,
+    label: EXPORT_PRESET_SPECS.minimum.label,
+    shortLabel: EXPORT_PRESET_SPECS.minimum.shortLabel,
+    ratio: EXPORT_PRESET_SPECS.minimum.triangleRatio,
+    maxSize: EXPORT_PRESET_SPECS.minimum.maxTextureSize,
+    jpegQuality: EXPORT_PRESET_SPECS.minimum.jpegQuality,
   },
 };
+
+function applyShadingToGroup(
+  group: Group,
+  opts: {
+    shadingMode: StudioShadingMode;
+    outlineEnabled: boolean;
+    outlineThickness: number;
+    matcapPreset: MatcapPresetId;
+    outlineMeshMap: Map<Mesh, Mesh>;
+  }
+): void {
+  const toonRamp = createThreeToneGradientTexture();
+  const matcapTex = getProceduralMatcapTexture(opts.matcapPreset);
+
+  group.traverse((child) => {
+    if ((child as Mesh).isMesh && !(child.userData && child.userData.isOutlineMesh)) {
+      const mesh = child as Mesh;
+      if (!mesh.userData.originalMaterial) mesh.userData.originalMaterial = mesh.material;
+
+      if (opts.shadingMode === 'cel') {
+        const orig = mesh.userData.originalMaterial as MeshStandardMaterial;
+        mesh.material = new MeshToonMaterial({
+          color: orig?.color ? orig.color : new Color(0xdddddd),
+          map: orig?.map || null,
+          gradientMap: toonRamp,
+          wireframe: false,
+          alphaTest: orig?.alphaTest ?? 0,
+          vertexColors: Boolean(orig?.vertexColors),
+          side: orig?.alphaTest ? orig.side : 0,
+        });
+      } else if (opts.shadingMode === 'pbr') {
+        mesh.material = mesh.userData.originalMaterial;
+        if (mesh.material && 'wireframe' in mesh.material) {
+          (mesh.material as MeshStandardMaterial).wireframe = false;
+        }
+      } else if (opts.shadingMode === 'matcap') {
+        mesh.material = new MeshMatcapMaterial({
+          matcap: matcapTex,
+          wireframe: false,
+        });
+      } else if (opts.shadingMode === 'normals') {
+        mesh.material = new MeshNormalMaterial({ wireframe: false });
+      } else if (opts.shadingMode === 'wireframe') {
+        mesh.material = new MeshBasicMaterial({
+          color: 0x38bdf8,
+          wireframe: true,
+        });
+      }
+
+      let outline = opts.outlineMeshMap.get(mesh);
+      if (
+        opts.outlineEnabled &&
+        (opts.shadingMode === 'cel' || opts.shadingMode === 'pbr') &&
+        !mesh.userData.alphaClip &&
+        !mesh.userData.skipOutline
+      ) {
+        if (!outline) {
+          const outMat = createComicOutlineMaterial(opts.outlineThickness, 0.98);
+          outline = new Mesh(mesh.geometry, outMat);
+          outline.name = `${mesh.name}_comic_outline`;
+          outline.userData.isOutlineMesh = true;
+          mesh.add(outline);
+          opts.outlineMeshMap.set(mesh, outline);
+        }
+        outline.visible = true;
+        const outShader = outline.material as ShaderMaterial;
+        if (outShader.uniforms?.outlineThickness) {
+          outShader.uniforms.outlineThickness.value = opts.outlineThickness;
+        }
+      } else if (outline) {
+        outline.visible = false;
+      }
+
+      const contornoMotor = mesh.userData.outlineMesh as Mesh | undefined;
+      if (contornoMotor && !outline) {
+        contornoMotor.visible =
+          opts.outlineEnabled &&
+          (opts.shadingMode === 'cel' || opts.shadingMode === 'pbr') &&
+          contornoMotor.userData.wantVisible !== false &&
+          !mesh.userData.alphaClip;
+      }
+    }
+  });
+}
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -191,9 +295,13 @@ export default function App() {
   const cameraRef = useRef<PerspectiveCamera | null>(null);
   const rendererRef = useRef<WebGLRenderer | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const envManagerRef = useRef<StudioEnvironmentManager | null>(null);
   const mixerRef = useRef<AnimationMixer | null>(null);
   const animationActionsRef = useRef<Map<string, AnimationAction>>(new Map());
   const currentModelGroupRef = useRef<Group | null>(null);
+  const currentModelNameRef = useRef<string>('Salon3D_Modelo');
+  const studioBridgeRef = useRef<SalonStudioBridge | null>(null);
+  const buildStudioBridgeRef = useRef<(() => SalonStudioBridge | null) | null>(null);
   const skeletonHelperRef = useRef<SkeletonHelper | null>(null);
   const featureMarkerGroupRef = useRef<Group | null>(null);
   const currentClipsRef = useRef<AnimationClip[]>([]);
@@ -205,16 +313,21 @@ export default function App() {
   const [bpyUploadedTextureName, setBpyUploadedTextureName] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<'human' | 'monsters' | 'bpy'>('human');
-  const [shadingMode, setShadingMode] = useState<'cel' | 'pbr' | 'matcap' | 'normals' | 'wireframe'>(
-    'pbr'
-  );
+  const [shadingMode, setShadingMode] = useState<StudioShadingMode>('pbr');
   const [outlineEnabled, setOutlineEnabled] = useState(false);
   // Sube cada vez que el motor Python construye la escena: los contornos nuevos se ajustan al estado
   const [sceneRevision, setSceneRevision] = useState(0);
   const [outlineThickness] = useState(0.005);
   const [matcapPreset] = useState<MatcapPresetId>('clay');
   const [showPedestal, setShowPedestal] = useState(true);
+  const [envPreset, setEnvPreset] = useState<EnvironmentPresetId>('studio');
+  const [envIntensity, setEnvIntensity] = useState<number>(1.0);
+  const [lightIntensity, setLightIntensity] = useState<number>(1.0);
+  const [lightAngle, setLightAngle] = useState<number>(35);
+  const [exposure, setExposure] = useState<number>(1.12);
 
+  const [humanPanelMode, setHumanPanelMode] = useState<'photos' | 'mpfb'>('photos');
+  const [pbrBakeBusy, setPbrBakeBusy] = useState(false);
   const [humanBusy, setHumanBusy] = useState(false);
   const [humanResult, setHumanResult] = useState<HumanPanelResult | null>(null);
   const [humanError, setHumanError] = useState<string | null>(null);
@@ -234,12 +347,6 @@ export default function App() {
     } catch {
       /* sin almacenamiento: solo esta sesión */
     }
-  };
-  /** Aplica Draco si la casilla está marcada; devuelve los bytes y una nota para el tamaño. */
-  const maybeDraco = async (bytes: Uint8Array): Promise<{ bytes: Uint8Array; nota: string }> => {
-    if (!useDraco) return { bytes, nota: '' };
-    const r = await compressGlbWithDraco(bytes);
-    return { bytes: r.bytes, nota: `, Draco: ${(r.before / 1048576).toFixed(2)} → ${(r.after / 1048576).toFixed(2)} MB` };
   };
   const [exportTier, setExportTier] = useState<MonsterTier>('completo');
   const [lastExportSize, setLastExportSize] = useState<string | null>(null);
@@ -307,6 +414,8 @@ bsdf.inputs["Coat Weight"].default_value = 0.9
 nodo.data.materials.append(mat)`);
   const [bpySelectedPreset, setBpySelectedPreset] = useState<string>('');
   const [bpyCoordMode, setBpyCoordMode] = useState<BlenderCoordinateMode>('auto');
+  const [bpyRuntime, setBpyRuntime] = useState<BpyRuntimeMode>('auto');
+  const [uvUnwrapBusy, setUvUnwrapBusy] = useState(false);
   const [bpyModalOpen, setBpyModalOpen] = useState(false);
   const [bpyRunning, setBpyRunning] = useState(false);
   const [bpyError, setBpyError] = useState<string | null>(null);
@@ -321,6 +430,37 @@ nodo.data.materials.append(mat)`);
   const [selectedPieceUuids, setSelectedPieceUuids] = useState<string[]>([]);
   const bpyPickModeRef = useRef<'off' | 'select' | 'paint'>('off');
   const activeTabRef = useRef<'human' | 'monsters' | 'bpy'>('human');
+  const shadingModeRef = useRef<StudioShadingMode>(shadingMode);
+  const outlineEnabledRef = useRef<boolean>(outlineEnabled);
+  const showPedestalRef = useRef<boolean>(showPedestal);
+  const showSkeletonRef = useRef<boolean>(showSkeleton);
+  const sidebarCollapsedRef = useRef<boolean>(sidebarCollapsed);
+  const polyStatsRef = useRef(polyStats);
+  const activeAnimationRef = useRef(activeAnimation);
+  const envPresetRef = useRef<EnvironmentPresetId>(envPreset);
+  const envIntensityRef = useRef<number>(envIntensity);
+  const lightIntensityRef = useRef<number>(lightIntensity);
+  const lightAngleRef = useRef<number>(lightAngle);
+  const exposureRef = useRef<number>(exposure);
+  const bpyCoordModeRef = useRef<BlenderCoordinateMode>(bpyCoordMode);
+  const bpyRuntimeRef = useRef<BpyRuntimeMode>(bpyRuntime);
+  const quadFacingRef = useRef<QuadrupedFacing>(quadFacing);
+
+  shadingModeRef.current = shadingMode;
+  outlineEnabledRef.current = outlineEnabled;
+  showPedestalRef.current = showPedestal;
+  showSkeletonRef.current = showSkeleton;
+  sidebarCollapsedRef.current = sidebarCollapsed;
+  polyStatsRef.current = polyStats;
+  activeAnimationRef.current = activeAnimation;
+  envPresetRef.current = envPreset;
+  envIntensityRef.current = envIntensity;
+  lightIntensityRef.current = lightIntensity;
+  lightAngleRef.current = lightAngle;
+  exposureRef.current = exposure;
+  bpyCoordModeRef.current = bpyCoordMode;
+  bpyRuntimeRef.current = bpyRuntime;
+  quadFacingRef.current = quadFacing;
   const bpyPaintConfigRef = useRef<{
     textureId: string;
     parentAtlasId?: string;
@@ -423,91 +563,35 @@ nodo.data.materials.append(mat)`);
     controls.maxDistance = 60;
     controlsRef.current = controls;
 
-    // API de revisión para capturas automáticas (solo con ?visor-api=1 en la URL)
-    if (new URLSearchParams(window.location.search).has('visor-api')) {
-      const modelBox = () => {
-        const box = new Box3();
-        const root = currentModelGroupRef.current;
-        if (root) box.setFromObject(root);
-        return box;
-      };
-      (window as any).celshadeViewer = {
-        frameModel: (margin = 1.2, dir: number[] = [0.6, 0.45, 1.0]) => {
-          const box = modelBox();
-          if (box.isEmpty()) return null;
-          const center = box.getCenter(new Vector3());
-          const radius = box.getSize(new Vector3()).length() * 0.5 * margin;
-          const d = new Vector3(dir[0], dir[1], dir[2]).normalize();
-          const dist = radius / Math.sin((camera.fov * Math.PI) / 360);
-          camera.position.copy(center).addScaledVector(d, dist);
-          camera.far = Math.max(camera.far, dist * 4);
-          camera.updateProjectionMatrix();
-          controls.maxDistance = Math.max(controls.maxDistance, dist * 2);
-          controls.target.copy(center);
-          controls.update();
-          return [center.x, center.y, center.z, radius];
-        },
-        setCameraPose: (pos: number[], target: number[]) => {
-          camera.position.set(pos[0], pos[1], pos[2]);
-          controls.target.set(target[0], target[1], target[2]);
-          const dist = camera.position.distanceTo(controls.target);
-          camera.far = Math.max(camera.far, dist * 4);
-          camera.updateProjectionMatrix();
-          controls.maxDistance = Math.max(controls.maxDistance, dist * 2);
-          controls.update();
-        },
-        worldPosOf: (prefix: string) => {
-          let found: number[] | null = null;
-          currentModelGroupRef.current?.traverse((o) => {
-            if (!found && (o as Mesh).isMesh && o.name.startsWith(prefix)) {
-              const b = new Box3().setFromObject(o);
-              const c = b.getCenter(new Vector3());
-              found = [c.x, c.y, c.z];
-            }
-          });
-          return found;
-        },
-        modelBox: () => {
-          const b = modelBox();
-          return b.isEmpty() ? null : [b.min.toArray(), b.max.toArray()];
-        },
-        worldBox: () => {
-          const b = modelBox();
-          return b.isEmpty() ? null : { min: b.min.toArray(), max: b.max.toArray() };
-        },
-        materialOf: (prefix: string) => {
-          let info: any = null;
-          currentModelGroupRef.current?.traverse((o) => {
-            const m = o as Mesh;
-            if (!info && m.isMesh && o.name.startsWith(prefix)) {
-              const mat = m.material as MeshStandardMaterial;
-              info = { type: mat.type, color: mat.color?.getHexString(), map: Boolean(mat.map), opacity: mat.opacity, transparent: mat.transparent };
-            }
-          });
-          return info;
-        },
-        captureDataUrl: () => renderer.domElement.toDataURL('image/png'),
-      };
-    }
-
-    const ambientLight = new AmbientLight(0xdbeafe, 0.7);
+    const ambientLight = new AmbientLight(0xdbeafe, 0.25);
     scene.add(ambientLight);
 
-    const keyLight = new DirectionalLight(0xfff7ed, 1.85);
+    const keyLight = new DirectionalLight(0xfff7ed, 1.65);
     keyLight.position.set(2.5, 4.5, 3.5);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.width = 1024;
-    keyLight.shadow.mapSize.height = 1024;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
     keyLight.shadow.bias = -0.0004;
     scene.add(keyLight);
+    scene.add(keyLight.target);
 
-    const fillLight = new DirectionalLight(0x93c5fd, 0.95);
+    const fillLight = new DirectionalLight(0x93c5fd, 0.65);
     fillLight.position.set(-3.2, 2.2, 1.5);
     scene.add(fillLight);
+    scene.add(fillLight.target);
 
-    const rimLight = new DirectionalLight(0xfef08a, 1.35);
+    const rimLight = new DirectionalLight(0xfef08a, 0.95);
     rimLight.position.set(0, 3.5, -3.2);
     scene.add(rimLight);
+    scene.add(rimLight.target);
+
+    const envManager = new StudioEnvironmentManager(renderer, scene, {
+      ambientLight,
+      keyLight,
+      fillLight,
+      rimLight,
+    });
+    envManagerRef.current = envManager;
 
     const groundGroup = new Group();
     groundGroup.name = 'pedestal_group';
@@ -537,6 +621,11 @@ nodo.data.materials.append(mat)`);
     markerGroup.name = 'feature_marker_group';
     scene.add(markerGroup);
     featureMarkerGroupRef.current = markerGroup;
+
+    studioBridgeRef.current = buildStudioBridgeRef.current?.() ?? null;
+    const studioApi = createStudioApi(() => studioBridgeRef.current);
+    (window as any).salon3d = studioApi;
+    (window as any).celshadeViewer = studioApi;
 
     let animId = 0;
     const clock = new Clock();
@@ -643,12 +732,26 @@ nodo.data.materials.append(mat)`);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       cancelAnimationFrame(animId);
+      delete (window as any).salon3d;
+      delete (window as any).celshadeViewer;
+      envManager.dispose();
+      envManagerRef.current = null;
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
       }
     };
   }, []);
+
+  useEffect(() => {
+    envManagerRef.current?.apply({
+      preset: envPreset,
+      envIntensity,
+      lightIntensity,
+      lightAngle,
+      exposure,
+    });
+  }, [envPreset, envIntensity, lightIntensity, lightAngle, exposure]);
 
   useEffect(() => {
     if (!sceneRef.current) return;
@@ -676,7 +779,7 @@ nodo.data.materials.append(mat)`);
 
   const frameActiveModel = (root: Object3D | null) => {
     if (!root || !cameraRef.current || !controlsRef.current) return;
-    const box = new Box3().setFromObject(root);
+    const box = computeCleanModelBox(root);
     if (box.isEmpty()) return;
     const center = new Vector3();
     const size = new Vector3();
@@ -689,79 +792,23 @@ nodo.data.materials.append(mat)`);
       center.y + maxDim * 0.35,
       center.z + maxDim * 1.65
     );
+    cameraRef.current.near = Math.max(0.01, Math.min(0.05, maxDim * 0.005));
+    cameraRef.current.far = Math.max(120, maxDim * 12);
+    cameraRef.current.updateProjectionMatrix();
+    controlsRef.current.maxDistance = Math.max(60, maxDim * 8);
     controlsRef.current.update();
+    envManagerRef.current?.fitShadowsToBox(box);
   };
 
   useEffect(() => {
     const group = currentModelGroupRef.current;
     if (!group) return;
-    const toonRamp = createThreeToneGradientTexture();
-    const matcapTex = getProceduralMatcapTexture(matcapPreset);
-
-    group.traverse((child) => {
-      if ((child as Mesh).isMesh && !(child.userData && child.userData.isOutlineMesh)) {
-        const mesh = child as Mesh;
-        if (!mesh.userData.originalMaterial) mesh.userData.originalMaterial = mesh.material;
-
-        if (shadingMode === 'cel') {
-          const orig = mesh.userData.originalMaterial as MeshStandardMaterial;
-          mesh.material = new MeshToonMaterial({
-            color: orig?.color ? orig.color : new Color(0xdddddd),
-            map: orig?.map || null,
-            gradientMap: toonRamp,
-            wireframe: false,
-            alphaTest: orig?.alphaTest ?? 0,
-            vertexColors: Boolean(orig?.vertexColors),
-            side: orig?.alphaTest ? orig.side : 0,
-          });
-        } else if (shadingMode === 'pbr') {
-          mesh.material = mesh.userData.originalMaterial;
-          if (mesh.material && 'wireframe' in mesh.material) {
-            (mesh.material as MeshStandardMaterial).wireframe = false;
-          }
-        } else if (shadingMode === 'matcap') {
-          mesh.material = new MeshMatcapMaterial({
-            matcap: matcapTex,
-            wireframe: false,
-          });
-        } else if (shadingMode === 'normals') {
-          mesh.material = new MeshNormalMaterial({ wireframe: false });
-        } else if (shadingMode === 'wireframe') {
-          mesh.material = new MeshBasicMaterial({
-            color: 0x38bdf8,
-            wireframe: true,
-          });
-        }
-
-        let outline = outlineMeshMapRef.current.get(mesh);
-        if (outlineEnabled && (shadingMode === 'cel' || shadingMode === 'pbr') && !mesh.userData.alphaClip) {
-          if (!outline) {
-            const outMat = createComicOutlineMaterial(outlineThickness, 0.98);
-            outline = new Mesh(mesh.geometry, outMat);
-            outline.name = `${mesh.name}_comic_outline`;
-            outline.userData.isOutlineMesh = true;
-            mesh.add(outline);
-            outlineMeshMapRef.current.set(mesh, outline);
-          }
-          outline.visible = true;
-          const outShader = outline.material as ShaderMaterial;
-          if (outShader.uniforms?.outlineThickness) {
-            outShader.uniforms.outlineThickness.value = outlineThickness;
-          }
-        } else if (outline) {
-          outline.visible = false;
-        }
-
-        // Contornos creados por el motor Python (bpy): el botón "Contorno" también los apaga
-        const contornoMotor = mesh.userData.outlineMesh as Mesh | undefined;
-        if (contornoMotor && !outline) {
-          contornoMotor.visible =
-            outlineEnabled &&
-            (shadingMode === 'cel' || shadingMode === 'pbr') &&
-            contornoMotor.userData.wantVisible !== false &&
-            !mesh.userData.alphaClip;
-        }
-      }
+    applyShadingToGroup(group, {
+      shadingMode,
+      outlineEnabled,
+      outlineThickness,
+      matcapPreset,
+      outlineMeshMap: outlineMeshMapRef.current,
     });
   }, [shadingMode, outlineEnabled, outlineThickness, matcapPreset, sceneRevision]);
 
@@ -828,9 +875,9 @@ nodo.data.materials.append(mat)`);
     }
   }, [activeFaceFeature]);
 
-  useEffect(() => {
+  const syncSkeletonHelper = (visible: boolean) => {
     if (!sceneRef.current || !currentModelGroupRef.current) return;
-    if (showSkeleton) {
+    if (visible) {
       let skinnedMesh: SkinnedMesh | null = null;
       currentModelGroupRef.current.traverse((c) => {
         if ((c as SkinnedMesh).isSkinnedMesh) skinnedMesh = c as SkinnedMesh;
@@ -847,6 +894,10 @@ nodo.data.materials.append(mat)`);
       sceneRef.current.remove(skeletonHelperRef.current);
       skeletonHelperRef.current = null;
     }
+  };
+
+  useEffect(() => {
+    syncSkeletonHelper(showSkeleton);
   }, [showSkeleton]);
 
   const setCameraPreset = (view: 'front' | 'side' | 'back' | 'top' | 'reset') => {
@@ -936,8 +987,17 @@ nodo.data.materials.append(mat)`);
       setLoadedAnimations([]);
     }
 
+    currentModelNameRef.current = filename.replace(/\.(glb|gltf)$/i, '') || 'Modelo_GLB';
+    applyShadingToGroup(group, {
+      shadingMode: shadingModeRef.current,
+      outlineEnabled: outlineEnabledRef.current,
+      outlineThickness,
+      matcapPreset,
+      outlineMeshMap: outlineMeshMapRef.current,
+    });
     recalcScenePolyStats(group);
     frameActiveModel(group);
+    setSceneRevision((r) => r + 1);
 
     if (updateGlbPanel) {
       const file = new File([copy.buffer], filename, { type: 'model/gltf-binary' });
@@ -1380,9 +1440,18 @@ nodo.data.materials.append(mat)`);
       const maxY = bbox && Number.isFinite(bbox.max.y) ? bbox.max.y : 2.4;
       const groundOffsetY = -minY;
 
+      currentModelNameRef.current = 'Personaje_Fotos';
       if (group) {
         group.position.set(0, groundOffsetY, 0);
         group.add(modelObject);
+        applyShadingToGroup(group, {
+          shadingMode: shadingModeRef.current,
+          outlineEnabled: outlineEnabledRef.current,
+          outlineThickness,
+          matcapPreset,
+          outlineMeshMap: outlineMeshMapRef.current,
+        });
+        envManagerRef.current?.fitShadowsToBox(computeCleanModelBox(group));
       }
       if (featureMarkerGroupRef.current) {
         featureMarkerGroupRef.current.position.set(0, groundOffsetY, 0);
@@ -1440,6 +1509,26 @@ nodo.data.materials.append(mat)`);
     }
   };
 
+  const animateModelCore = async (
+    tipo: 'cuadrupedo' | 'humanoide' = 'cuadrupedo',
+    facingOverride?: QuadrupedFacing,
+    skinMethod: SkinMethod = 'voxel_heat'
+  ): Promise<{ boneCount: number; clipNames: string[] }> => {
+    const group = currentModelGroupRef.current;
+    if (!group || group.children.length === 0) {
+      throw new Error('No hay ningún modelo en el visor. Ejecuta un script o carga un .glb primero.');
+    }
+    const facing = facingOverride ?? quadFacingRef.current;
+    const res =
+      tipo === 'humanoide'
+        ? await rigHumanoidFromObject(group, facing, skinMethod)
+        : await rigQuadrupedFromObject(group, facing, skinMethod);
+    await loadGlbBytesIntoScene(res.bytes, `${tipo}_animado.glb`, true);
+    const walk = res.clipNames.includes('Walk') ? 'Walk' : res.clipNames[0];
+    if (walk) handleAnimationChange(walk);
+    return { boneCount: res.boneCount, clipNames: res.clipNames };
+  };
+
   /** Pone esqueleto de cuadrúpedo y animaciones al modelo del visor y lo vuelve a cargar animado */
   const handleAnimateQuadruped = async (tipo: 'cuadrupedo' | 'humanoide' = 'cuadrupedo') => {
     const group = currentModelGroupRef.current;
@@ -1450,13 +1539,7 @@ nodo.data.materials.append(mat)`);
     setQuadBusy(true);
     setQuadInfo(null);
     try {
-      const res =
-        tipo === 'humanoide'
-          ? await rigHumanoidFromObject(group, quadFacing)
-          : await rigQuadrupedFromObject(group, quadFacing);
-      await loadGlbBytesIntoScene(res.bytes, `${tipo}_animado.glb`, true);
-      const walk = res.clipNames.includes('Walk') ? 'Walk' : res.clipNames[0];
-      if (walk) handleAnimationChange(walk);
+      const res = await animateModelCore(tipo);
       setActiveTab('monsters');
       setQuadInfo(
         `Animado: ${res.boneCount} huesos, ${res.clipNames.length} animaciones (${res.clipNames.join(', ')}). ` +
@@ -1494,10 +1577,8 @@ nodo.data.materials.append(mat)`);
     });
   };
 
-  /** Exporta y descarga el modelo activo en cualquiera de los 5 niveles: Completo, High, Medium, Low o Minimum */
-  const handleExportGLB = async (requestedTier?: MonsterTier) => {
-    const tierToUse: MonsterTier =
-      requestedTier && EXPORT_TIER_SPECS[requestedTier] ? requestedTier : exportTier;
+  /** Exporta y descarga el modelo activo usando el exportador GLB unificado */
+  const exportActiveWithPreset = async (preset: ExportPresetId) => {
     const group = currentModelGroupRef.current;
     if (!group || group.children.length === 0) {
       setExportError('No hay ningún modelo 3D activo para guardar. Carga una imagen o modelo primero.');
@@ -1507,68 +1588,31 @@ nodo.data.materials.append(mat)`);
     setExporting(true);
     setExportError(null);
     try {
-      const targetObj = group.children.length === 1 ? group.children[0] : group;
-      // Con una animación en marcha, el esqueleto vuelve a su pose de reposo antes de
-      // guardar: si no, el .glb guarda el fotograma del momento (p. ej. caído en Death)
-      targetObj.traverse((o) => {
-        const sk = (o as SkinnedMesh).skeleton;
-        if (sk) sk.pose();
+      const res = await exportSceneToGLB(group, currentClipsRef.current, {
+        preset,
+        modelName: currentModelNameRef.current,
+        draco: useDraco,
       });
-      // Escenas sin esqueleto (scripts Python): las piezas que comparten material se unen en una
-      // sola malla (un draw call por material). Se hace sobre una copia; la escena no cambia.
-      let hasSkin = false;
-      targetObj.traverse((o) => {
-        if ((o as SkinnedMesh).isSkinnedMesh) hasSkin = true;
-      });
-      let exportObj: Object3D = targetObj;
-      if (!hasSkin) {
-        exportObj = targetObj.clone(true);
-        mergeMeshesByMaterial(exportObj);
-      }
-      const rawBytes = await exportHumanToGLBBytes(exportObj, currentClipsRef.current);
-
-      let finalBytes = rawBytes;
-      let fallbackNote: string | undefined;
-      const spec = EXPORT_TIER_SPECS[tierToUse];
-      if (tierToUse !== 'completo') {
-        try {
-          const copyBuf = new Uint8Array(rawBytes.byteLength);
-          copyBuf.set(rawBytes);
-          const analysis = analyzeGlbZones(copyBuf.buffer);
-          const plans = new Map<number, ZonePlan>();
-          for (const z of analysis.zones) {
-            plans.set(z.index, { choice: { kind: 'keep' }, maxSize: spec.maxSize });
-          }
-          const opt = await optimizeGlb(copyBuf.buffer, plans, {
-            jpegQuality: spec.jpegQuality,
-            compactSkin: true,
-            triangleRatio: spec.ratio,
-          });
-          finalBytes = opt.bytes;
-        } catch (optErr) {
-          console.warn('Optimizador GLB omitido, usando exportación completa:', optErr);
-          finalBytes = rawBytes;
-          fallbackNote = 'Exportado sin compresión extra para garantizar la integridad del modelo.';
-        }
-      }
-
-      const dr = await maybeDraco(finalBytes);
-      finalBytes = dr.bytes;
-      const filename =
-        tierToUse === 'completo'
-          ? `celshade_personaje_completo${useDraco ? '_draco' : ''}.glb`
-          : `celshade_personaje_${tierToUse}${useDraco ? '_draco' : ''}.glb`;
-      const prepared = await stageAndPrepareDownload(finalBytes, filename, 'model/gltf-binary');
+      const prepared = await stageAndPrepareDownload(res.bytes, res.filename, 'model/gltf-binary');
       initiateDownload(prepared);
 
-      const kb = finalBytes.byteLength / 1024;
+      const kb = res.bytes.byteLength / 1024;
       const sizeValue = kb < 1024 ? `${kb.toFixed(1)} KB` : `${(kb / 1024).toFixed(2)} MB`;
-      const sizeStr = `${sizeValue} (${spec.shortLabel}${dr.nota})`;
+      const spec = EXPORT_PRESET_SPECS[preset];
+      const dracoNote = res.report.dracoApplied ? ', Draco' : '';
+      const sizeStr = `${sizeValue} (${spec.shortLabel}, ${res.report.meshes} mallas, ${res.report.triangles.toLocaleString()} tris${dracoNote})`;
+      const noteText =
+        res.report.warnings.length > 0
+          ? `Avisos: ${res.report.warnings.join(' · ')}`
+          : res.report.notes.length > 0
+          ? res.report.notes.join(' · ')
+          : undefined;
+
       setLastExportSize(sizeStr);
       replaceExportedGlb({
         ...prepared,
         sizeMb: sizeStr,
-        note: fallbackNote,
+        note: noteText,
       });
     } catch (err) {
       console.error('Error al exportar GLB:', err);
@@ -1580,22 +1624,16 @@ nodo.data.materials.append(mat)`);
     }
   };
 
-  /** .glb para juego: junta las piezas por material (pocas mallas) y quita el suelo */
+  /** Exporta y descarga el modelo activo en cualquiera de los 5 niveles: Completo, High, Medium, Low o Minimum */
+  const handleExportGLB = async (requestedTier?: MonsterTier) => {
+    const tierToUse: MonsterTier =
+      requestedTier && EXPORT_TIER_SPECS[requestedTier] ? requestedTier : exportTier;
+    await exportActiveWithPreset(tierToUse);
+  };
+
+  /** .glb para juego: junta por material, quita el suelo y conserva esqueletos/animaciones si existen */
   const handleExportGameGLB = async () => {
-    const group = currentModelGroupRef.current;
-    if (!group || group.children.length === 0) return;
-    setExporting(true);
-    setExportError(null);
-    try {
-      const { bytes: raw, meshCount } = await exportStaticMergedGLB(group);
-      const dr = await maybeDraco(raw);
-      handleDownloadOptimizedBytes(dr.bytes, useDraco ? 'modelo_juego_draco.glb' : 'modelo_juego.glb');
-      setLastExportSize(`${(dr.bytes.byteLength / 1048576).toFixed(2)} MB (Juego, ${meshCount} mallas${dr.nota})`);
-    } catch (err) {
-      setExportError(err instanceof Error ? err.message : 'Error al generar el GLB para juego');
-    } finally {
-      setExporting(false);
-    }
+    await exportActiveWithPreset('juego');
   };
 
   /** Registra y descarga bytes GLB ya optimizados desde el panel por zonas */
@@ -1667,11 +1705,166 @@ nodo.data.materials.append(mat)`);
     }
   };
 
+  const handleUnwrapSceneUV = async () => {
+    const group = currentModelGroupRef.current;
+    if (!group || group.children.length === 0) {
+      setBpyError('No hay modelo en escena para desempaquetar UVs.');
+      return;
+    }
+    setUvUnwrapBusy(true);
+    setBpyError(null);
+    try {
+      const res = await unwrapObjectUVs(group);
+      recalcScenePolyStats(group);
+      setSceneRevision((r) => r + 1);
+      if (rendererRef.current && sceneRef.current && cameraRef.current) {
+        rendererRef.current.render(sceneRef.current, cameraRef.current);
+      }
+      setBpySuccess(
+        `UV xatlas completado: ${res.meshCount} mallas, ${res.chartCount} charts (${res.width}x${res.height}).`
+      );
+      window.setTimeout(() => setBpySuccess(null), 4000);
+    } catch (err: any) {
+      setBpyError(err?.message || String(err));
+    } finally {
+      setUvUnwrapBusy(false);
+    }
+  };
+
+  const handleMountMpfbHuman = (result: MpfbBuildResult, _params: MpfbHumanParams) => {
+    const group = currentModelGroupRef.current;
+    if (!group) return;
+
+    while (group.children.length > 0) {
+      const child = group.children[0];
+      child.traverse((o) => {
+        if ((o as Mesh).isMesh) {
+          outlineMeshMapRef.current.delete(o as Mesh);
+          (o as Mesh).geometry?.dispose();
+        }
+      });
+      group.remove(child);
+    }
+    group.position.set(0, 0, 0);
+    outlineMeshMapRef.current.clear();
+
+    result.group.userData.photoHuman = true;
+    result.group.traverse((o) => {
+      if ((o as Mesh).isMesh) {
+        o.userData.skipOutline = true;
+      }
+    });
+    group.add(result.group);
+    currentModelNameRef.current = result.group.name || 'Humano_MPFB2';
+    setActiveGlbSource(null);
+    setHumanError(null);
+    setCurrentRig(result.humanRig ?? null);
+
+    shadingModeRef.current = 'pbr';
+    setShadingMode('pbr');
+    outlineEnabledRef.current = false;
+    setOutlineEnabled(false);
+
+    animationActionsRef.current.clear();
+    currentClipsRef.current = result.animations;
+    if (result.animations.length > 0) {
+      const mixer = new AnimationMixer(result.group);
+      mixerRef.current = mixer;
+      const animList: { id: string; label: string }[] = [];
+      for (const clip of result.animations) {
+        const action = mixer.clipAction(clip);
+        animationActionsRef.current.set(clip.name, action);
+        animList.push({ id: clip.name, label: clip.name });
+      }
+      setLoadedAnimations(animList);
+      const idleClip = result.animations.find((c) => /idle/i.test(c.name)) || result.animations[0];
+      animationActionsRef.current.get(idleClip.name)?.reset().play();
+      setActiveAnimation(idleClip.name);
+    } else {
+      mixerRef.current = null;
+      setLoadedAnimations([]);
+      setActiveAnimation('idle');
+    }
+
+    applyShadingToGroup(group, {
+      shadingMode: 'pbr',
+      outlineEnabled: false,
+      outlineThickness,
+      matcapPreset,
+      outlineMeshMap: outlineMeshMapRef.current,
+    });
+    recalcScenePolyStats(group);
+    setSceneRevision((r) => r + 1);
+    frameActiveModel(group);
+    if (rendererRef.current && sceneRef.current && cameraRef.current) {
+      rendererRef.current.render(sceneRef.current, cameraRef.current);
+    }
+  };
+
+  const handleLiveMpfbExpression = (expr: MpfbExpressions) => {
+    const group = currentModelGroupRef.current;
+    if (!group) return;
+    group.traverse((o) => {
+      const mesh = o as Mesh;
+      if (mesh.isMesh && mesh.name === 'Body' && mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
+        for (const [k, val] of Object.entries(expr)) {
+          const idx = mesh.morphTargetDictionary[k];
+          if (idx !== undefined && typeof val === 'number') {
+            mesh.morphTargetInfluences[idx] = Math.max(0, Math.min(1, val));
+          }
+        }
+      }
+    });
+    if (rendererRef.current && sceneRef.current && cameraRef.current) {
+      rendererRef.current.render(sceneRef.current, cameraRef.current);
+    }
+  };
+
+  const handleBakeScenePbr = async () => {
+    const group = currentModelGroupRef.current;
+    if (!group || group.children.length === 0) {
+      setBpyError('No hay modelo en escena para hornear PBR.');
+      return;
+    }
+    setPbrBakeBusy(true);
+    setBpyError(null);
+    try {
+      const res = await bakePbrForObject(group, {
+        resolution: 512,
+        weathering: { dirt: 0.14, edgeWear: 0.18, aoStrength: 0.72 },
+        skipSkinned: true,
+      });
+      shadingModeRef.current = 'pbr';
+      setShadingMode('pbr');
+      applyShadingToGroup(group, {
+        shadingMode: 'pbr',
+        outlineEnabled: outlineEnabledRef.current,
+        outlineThickness,
+        matcapPreset,
+        outlineMeshMap: outlineMeshMapRef.current,
+      });
+      recalcScenePolyStats(group);
+      setSceneRevision((r) => r + 1);
+      if (rendererRef.current && sceneRef.current && cameraRef.current) {
+        rendererRef.current.render(sceneRef.current, cameraRef.current);
+      }
+      setBpySuccess(
+        `Bake PBR completado (${res.resolution}px): ${res.meshesBaked} mallas horneadas en ${res.elapsedMs} ms.`
+      );
+      window.setTimeout(() => setBpySuccess(null), 4000);
+    } catch (err: any) {
+      setBpyError(err?.message || String(err));
+    } finally {
+      setPbrBakeBusy(false);
+    }
+  };
+
   /** Ejecuta código Blender Python 5.2 en la escena y devuelve el resultado detallado */
   const runBpyCode = async (
     codeToExecute: string,
     _customLabel?: string,
-    coordModeOverride?: BlenderCoordinateMode
+    coordModeOverride?: BlenderCoordinateMode,
+    runOpts?: { frame?: boolean; modelName?: string; syncEditor?: boolean; runtime?: BpyRuntimeMode }
   ): Promise<ScriptExecutionResult> => {
     setBpyRunning(true);
     setBpyError(null);
@@ -1690,19 +1883,160 @@ nodo.data.materials.append(mat)`);
       group.position.set(0, 0, 0);
       outlineMeshMapRef.current.clear();
 
+      const isAppendScript = /#\s*MODE\s*:\s*APPEND/i.test(codeToExecute);
+      if (runOpts?.modelName && runOpts.modelName.trim()) {
+        currentModelNameRef.current = runOpts.modelName.trim();
+      } else if (!isAppendScript) {
+        const modelComment = codeToExecute.match(/#\s*MODEL_NAME\s*:\s*([^\r\n]+)/i);
+        if (modelComment?.[1]?.trim()) {
+          currentModelNameRef.current = modelComment[1].trim();
+        } else if (
+          _customLabel &&
+          !['Consola lateral', 'Cambio de ejes', 'API Studio', 'Gemini AI'].includes(_customLabel)
+        ) {
+          currentModelNameRef.current = _customLabel.replace(/\.(py|txt)$/i, '');
+        } else {
+          currentModelNameRef.current = 'Escena_Python';
+        }
+      }
+
+      if (runOpts?.syncEditor === true || (runOpts?.syncEditor === undefined && codeToExecute.length <= 200_000)) {
+        setBpyScript(codeToExecute);
+      }
+
+      const createsNewScene =
+        !isAppendScript &&
+        /\b(?:primitive_[a-z0-9_]+_add|from_pydata|bmesh\.ops\.create_[a-z0-9_]+|bpy\.data\.(?:meshes|objects)\.new|read_factory_settings|delete)\b|salon\.(?:sdf|scalar_field|loft|sweep|revolve|hull)/.test(
+          codeToExecute
+        );
+      if (createsNewScene) {
+        mixerRef.current = null;
+        currentClipsRef.current = [];
+        animationActionsRef.current.clear();
+        setLoadedAnimations([]);
+        setCurrentRig(null);
+        setActiveGlbSource(null);
+      }
+
       const res = await executeBlenderPythonScript(codeToExecute, group, {
-        coordinateMode: coordModeOverride ?? bpyCoordMode,
+        coordinateMode: coordModeOverride ?? bpyCoordModeRef.current,
+        runtime: runOpts?.runtime ?? bpyRuntimeRef.current,
+        onRenderEngineChange: (eng) => {
+          const mapped: StudioShadingMode =
+            eng === 'cel'
+              ? 'cel'
+              : eng === 'matcap'
+              ? 'matcap'
+              : eng === 'normals'
+              ? 'normals'
+              : 'pbr';
+          shadingModeRef.current = mapped;
+          setShadingMode(mapped);
+        },
+        onRenderSettingsChange: (partial) => {
+          const envPatch: {
+            preset?: EnvironmentPresetId;
+            envIntensity?: number;
+            lightIntensity?: number;
+            lightAngle?: number;
+          } = {};
+          if (partial.envPreset !== undefined && isEnvironmentPresetId(partial.envPreset)) {
+            envPresetRef.current = partial.envPreset;
+            setEnvPreset(partial.envPreset);
+            envPatch.preset = partial.envPreset;
+          }
+          if (partial.eeveeEnvIntensity !== undefined) {
+            envIntensityRef.current = partial.eeveeEnvIntensity;
+            setEnvIntensity(partial.eeveeEnvIntensity);
+            envPatch.envIntensity = partial.eeveeEnvIntensity;
+          }
+          if (partial.lightIntensity !== undefined) {
+            lightIntensityRef.current = partial.lightIntensity;
+            setLightIntensity(partial.lightIntensity);
+            envPatch.lightIntensity = partial.lightIntensity;
+          }
+          if (partial.lightAngle !== undefined) {
+            lightAngleRef.current = partial.lightAngle;
+            setLightAngle(partial.lightAngle);
+            envPatch.lightAngle = partial.lightAngle;
+          }
+          if (Object.keys(envPatch).length > 0) {
+            envManagerRef.current?.apply(envPatch);
+          }
+          if (partial.bgColor && sceneRef.current) {
+            sceneRef.current.background = new Color(partial.bgColor);
+          }
+          if (partial.showPedestalGrid !== undefined) {
+            showPedestalRef.current = partial.showPedestalGrid;
+            setShowPedestal(partial.showPedestalGrid);
+            const ped = sceneRef.current?.getObjectByName('pedestal_group');
+            if (ped) ped.visible = partial.showPedestalGrid;
+          }
+          if (partial.wireframe) {
+            shadingModeRef.current = 'wireframe';
+            setShadingMode('wireframe');
+          }
+          if (partial.outlineThickness !== undefined && partial.outlineThickness <= 0) {
+            outlineEnabledRef.current = false;
+            setOutlineEnabled(false);
+          }
+        },
+        onCameraPresetChange: (preset) => {
+          if (preset === 'front') setCameraPreset('front');
+          else if (preset === 'side') setCameraPreset('side');
+          else if (preset === 'top') setCameraPreset('top');
+          else if (preset === 'hero') setCameraPreset('reset');
+          else frameActiveModel(group);
+        },
+        onFrameModel: () => {
+          frameActiveModel(group);
+        },
       });
+
+      if (res.success && res.clips && res.clips.length > 0) {
+        const mixer = new AnimationMixer(group);
+        mixerRef.current = mixer;
+        currentClipsRef.current = res.clips;
+        animationActionsRef.current.clear();
+        const animList: { id: string; label: string }[] = [];
+        for (const clip of res.clips) {
+          const action = mixer.clipAction(clip);
+          animationActionsRef.current.set(clip.name, action);
+          animList.push({ id: clip.name, label: clip.name });
+        }
+        setLoadedAnimations(animList);
+        if (animList[0]) {
+          const firstAction = animationActionsRef.current.get(animList[0].id);
+          firstAction?.reset().play();
+          setActiveAnimation(animList[0].id);
+        }
+      }
 
       if (featureMarkerGroupRef.current) {
         featureMarkerGroupRef.current.position.set(0, 0, 0);
       }
+      applyShadingToGroup(group, {
+        shadingMode: shadingModeRef.current,
+        outlineEnabled: outlineEnabledRef.current,
+        outlineThickness,
+        matcapPreset,
+        outlineMeshMap: outlineMeshMapRef.current,
+      });
       recalcScenePolyStats(group);
-      frameActiveModel(group);
+      setSceneRevision((r) => r + 1);
+      if (runOpts?.frame !== false) {
+        frameActiveModel(group);
+      } else {
+        envManagerRef.current?.fitShadowsToBox(computeCleanModelBox(group));
+      }
+      if (rendererRef.current && sceneRef.current && cameraRef.current) {
+        rendererRef.current.render(sceneRef.current, cameraRef.current);
+      }
 
       if (res.success) {
+        const rtTag = res.runtimeUsed === 'pyodide' ? 'Pyodide' : 'JS';
         setBpySuccess(
-          `¡Script ejecutado! (${res.objectsCreated ?? group.children.length} objetos en escena)`
+          `¡Script ejecutado (${rtTag})! (${res.objectsCreated ?? group.children.length} objetos en escena)`
         );
         window.setTimeout(() => setBpySuccess(null), 4000);
       } else if (res.error) {
@@ -1753,6 +2087,166 @@ nodo.data.materials.append(mat)`);
       setAiGenerating(false);
     }
   };
+
+  const buildStudioBridge = (): SalonStudioBridge | null => {
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    const renderer = rendererRef.current;
+    const controls = controlsRef.current;
+    const modelGroup = currentModelGroupRef.current;
+    if (!scene || !camera || !renderer || !controls || !modelGroup) return null;
+
+    return {
+      scene,
+      camera,
+      renderer,
+      controls,
+      modelGroup,
+      envManager: envManagerRef.current,
+      getModelName: () => currentModelNameRef.current,
+      setModelName: (name: string) => {
+        currentModelNameRef.current = name || 'Salon3D_Modelo';
+      },
+      getClips: () => currentClipsRef.current,
+      getMixer: () => mixerRef.current,
+      getActionsMap: () => animationActionsRef.current,
+      getActiveAnimation: () => activeAnimationRef.current,
+      setActiveAnimation: (name: string) => {
+        activeAnimationRef.current = name;
+        setActiveAnimation(name);
+      },
+      getRenderState: () => ({
+        shadingMode: shadingModeRef.current,
+        outlineEnabled: outlineEnabledRef.current,
+        showPedestal: showPedestalRef.current,
+        showSkeleton: showSkeletonRef.current,
+        sidebarCollapsed: sidebarCollapsedRef.current,
+        verts: polyStatsRef.current.verts,
+        tris: polyStatsRef.current.tris,
+      }),
+      applyRenderOptionsSync: (opts: Partial<StudioRenderOptionsInput>) => {
+        if (opts.shadingMode !== undefined) {
+          shadingModeRef.current = opts.shadingMode;
+          setShadingMode(opts.shadingMode);
+        }
+        if (opts.outline !== undefined) {
+          outlineEnabledRef.current = Boolean(opts.outline);
+          setOutlineEnabled(Boolean(opts.outline));
+        }
+        if (opts.pedestal !== undefined) {
+          showPedestalRef.current = Boolean(opts.pedestal);
+          setShowPedestal(Boolean(opts.pedestal));
+          const ped = scene.getObjectByName('pedestal_group');
+          if (ped) ped.visible = Boolean(opts.pedestal);
+        }
+        if (opts.bgColor !== undefined) {
+          scene.background = new Color(opts.bgColor);
+        }
+        if (opts.showSkeleton !== undefined) {
+          showSkeletonRef.current = Boolean(opts.showSkeleton);
+          setShowSkeleton(Boolean(opts.showSkeleton));
+          syncSkeletonHelper(Boolean(opts.showSkeleton));
+        }
+        if (opts.sidebarCollapsed !== undefined) {
+          sidebarCollapsedRef.current = Boolean(opts.sidebarCollapsed);
+          setSidebarCollapsed(Boolean(opts.sidebarCollapsed));
+        }
+
+        const envPatch: {
+          preset?: EnvironmentPresetId;
+          envIntensity?: number;
+          lightIntensity?: number;
+          lightAngle?: number;
+          exposure?: number;
+        } = {};
+        if (opts.envPreset !== undefined && isEnvironmentPresetId(opts.envPreset)) {
+          envPresetRef.current = opts.envPreset;
+          setEnvPreset(opts.envPreset);
+          envPatch.preset = opts.envPreset;
+        }
+        if (opts.envIntensity !== undefined) {
+          envIntensityRef.current = opts.envIntensity;
+          setEnvIntensity(opts.envIntensity);
+          envPatch.envIntensity = opts.envIntensity;
+        }
+        if (opts.lightIntensity !== undefined) {
+          lightIntensityRef.current = opts.lightIntensity;
+          setLightIntensity(opts.lightIntensity);
+          envPatch.lightIntensity = opts.lightIntensity;
+        }
+        if (opts.lightAngle !== undefined) {
+          lightAngleRef.current = opts.lightAngle;
+          setLightAngle(opts.lightAngle);
+          envPatch.lightAngle = opts.lightAngle;
+        }
+        if (opts.exposure !== undefined) {
+          exposureRef.current = opts.exposure;
+          setExposure(opts.exposure);
+          envPatch.exposure = opts.exposure;
+        }
+        if (Object.keys(envPatch).length > 0) {
+          envManagerRef.current?.apply(envPatch);
+        }
+
+        applyShadingToGroup(modelGroup, {
+          shadingMode: shadingModeRef.current,
+          outlineEnabled: outlineEnabledRef.current,
+          outlineThickness,
+          matcapPreset,
+          outlineMeshMap: outlineMeshMapRef.current,
+        });
+      },
+      runScript: (code, opts) =>
+        runBpyCode(code, opts?.label ?? 'API Studio', opts?.coordMode ?? bpyCoordModeRef.current, {
+          frame: opts?.frame,
+          modelName: opts?.modelName,
+          syncEditor: opts?.syncEditor,
+          runtime: opts?.runtime,
+        }),
+      loadGlb: async (bytes, filename) => {
+        await loadGlbBytesIntoScene(bytes, filename, true);
+      },
+      clearScene: () => {
+        while (modelGroup.children.length > 0) {
+          const child = modelGroup.children[0];
+          child.traverse((o) => {
+            if ((o as Mesh).isMesh) {
+              (o as Mesh).geometry?.dispose();
+            }
+          });
+          modelGroup.remove(child);
+        }
+        outlineMeshMapRef.current.clear();
+        mixerRef.current = null;
+        currentClipsRef.current = [];
+        animationActionsRef.current.clear();
+        setLoadedAnimations([]);
+        setCurrentRig(null);
+        setActiveGlbSource(null);
+        currentModelNameRef.current = 'Escena_Vacia';
+        recalcScenePolyStats(modelGroup);
+        setSceneRevision((r) => r + 1);
+      },
+      animateModel: (type, opts) =>
+        animateModelCore(
+          type === 'humanoid' ? 'humanoide' : 'cuadrupedo',
+          opts?.facing,
+          opts?.skinMethod ?? 'voxel_heat'
+        ),
+      recalcPolyStats: () => recalcScenePolyStats(modelGroup),
+      disposeOutlineForObject: (obj) => {
+        obj.traverse((o) => {
+          if ((o as Mesh).isMesh) {
+            outlineMeshMapRef.current.delete(o as Mesh);
+          }
+        });
+      },
+      mountMpfbHuman: handleMountMpfbHuman,
+    };
+  };
+
+  buildStudioBridgeRef.current = buildStudioBridge;
+  studioBridgeRef.current = buildStudioBridge();
 
   return (
     <div className="relative w-screen h-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden select-none font-sans">
@@ -1890,6 +2384,23 @@ nodo.data.materials.append(mat)`);
           >
             🖋️ Contorno
           </button>
+
+          <select
+            data-testid="env-preset-select"
+            value={envPreset}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (isEnvironmentPresetId(val)) setEnvPreset(val);
+            }}
+            className="bg-slate-950/70 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-200 outline-none focus:border-cyan-500/60 cursor-pointer"
+            title="Iluminación de entorno (IBL) para metales, cristales y reflejos PBR"
+          >
+            {ENVIRONMENT_PRESETS.map((p) => (
+              <option key={p.id} value={p.id} className="bg-slate-900 text-slate-100">
+                {p.label}
+              </option>
+            ))}
+          </select>
 
           <div className="flex items-center gap-1 bg-slate-950/70 p-0.5 rounded border border-slate-800 text-[11px]">
             <button
@@ -2055,34 +2566,79 @@ nodo.data.materials.append(mat)`);
           }`}
         >
           {activeTab === 'human' && (
-            <HumanFromImagesPanel
-              busy={humanBusy}
-              result={humanResult}
-              error={humanError}
-              exporting={exporting}
-              lastExportSize={lastExportSize}
-              activeAnimation={activeAnimation}
-              currentRig={currentRig}
-              showSkeleton={showSkeleton}
-              editSkeletonMode={editSkeletonMode}
-              selectedBoneName={selectedBoneName}
-              boneSymmetry={boneSymmetry}
-              activeFaceFeature={activeFaceFeature}
-              onSelectFaceFeature={(feat) => setActiveFaceFeature(feat)}
-              onBuild={handleBuildHuman}
-              onAnimationChange={handleAnimationChange}
-              onExport={(tier) => handleExportGLB(tier)}
-              onToggleShowSkeleton={setShowSkeleton}
-              onToggleEditSkeletonMode={setEditSkeletonMode}
-              onSelectBone={setSelectedBoneName}
-              onToggleBoneSymmetry={setBoneSymmetry}
-              onUpdateRig={handleUpdateRig}
-              onResetRigToAuto={() => {
-                if (currentHumanStatsRef.current?.rig) {
-                  setCurrentRig(cloneHumanRig(currentHumanStatsRef.current.rig));
-                }
-              }}
-            />
+            <div className="p-3 space-y-3">
+              <div className="grid grid-cols-2 gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setHumanPanelMode('photos')}
+                  className={`py-1.5 rounded text-[11px] font-semibold transition cursor-pointer ${
+                    humanPanelMode === 'photos'
+                      ? 'bg-amber-500 text-slate-950 shadow'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Desde fotos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHumanPanelMode('mpfb')}
+                  className={`py-1.5 rounded text-[11px] font-semibold transition cursor-pointer ${
+                    humanPanelMode === 'mpfb'
+                      ? 'bg-cyan-500 text-slate-950 shadow'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  MakeHuman (MPFB2)
+                </button>
+              </div>
+
+              {humanPanelMode === 'photos' ? (
+                <HumanFromImagesPanel
+                  busy={humanBusy}
+                  result={humanResult}
+                  error={humanError}
+                  exporting={exporting}
+                  lastExportSize={lastExportSize}
+                  activeAnimation={activeAnimation}
+                  currentRig={currentRig}
+                  showSkeleton={showSkeleton}
+                  editSkeletonMode={editSkeletonMode}
+                  selectedBoneName={selectedBoneName}
+                  boneSymmetry={boneSymmetry}
+                  activeFaceFeature={activeFaceFeature}
+                  onSelectFaceFeature={(feat) => setActiveFaceFeature(feat)}
+                  onBuild={handleBuildHuman}
+                  onAnimationChange={handleAnimationChange}
+                  onExport={(tier) => handleExportGLB(tier)}
+                  onToggleShowSkeleton={setShowSkeleton}
+                  onToggleEditSkeletonMode={setEditSkeletonMode}
+                  onSelectBone={setSelectedBoneName}
+                  onToggleBoneSymmetry={setBoneSymmetry}
+                  onUpdateRig={handleUpdateRig}
+                  onResetRigToAuto={() => {
+                    if (currentHumanStatsRef.current?.rig) {
+                      setCurrentRig(cloneHumanRig(currentHumanStatsRef.current.rig));
+                    }
+                  }}
+                />
+              ) : (
+                <div className="space-y-3">
+                  <MpfbHumanPanel
+                    onGenerated={handleMountMpfbHuman}
+                    onLiveExpressionChange={handleLiveMpfbExpression}
+                  />
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={() => void handleExportGLB('completo')}
+                    className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    {exporting ? 'Exportando GLB...' : 'Exportar Humano MPFB2 (.GLB)'}
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           {activeTab === 'monsters' && (
@@ -2329,6 +2885,51 @@ nodo.data.materials.append(mat)`);
                         {m.label}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                {/* Selector de motor Python (Auto / Transpilador JS / Pyodide CPython+NumPy) y UV xatlas */}
+                <div className="flex items-center justify-between gap-1 text-[10px] text-slate-400 pt-1 border-t border-slate-800/70">
+                  <span>Motor:</span>
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        { id: 'auto', label: 'Auto' },
+                        { id: 'transpiler', label: 'JS Rápido' },
+                        { id: 'pyodide', label: 'Pyodide' },
+                      ] as const
+                    ).map((rt) => (
+                      <button
+                        key={rt.id}
+                        type="button"
+                        onClick={() => setBpyRuntime(rt.id)}
+                        className={`px-1.5 py-0.5 rounded border cursor-pointer ${
+                          bpyRuntime === rt.id
+                            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 font-semibold'
+                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {rt.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={uvUnwrapBusy || pbrBakeBusy}
+                      onClick={() => void handleUnwrapSceneUV()}
+                      className="ml-1 px-2 py-0.5 rounded bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/50 text-violet-200 font-semibold cursor-pointer disabled:opacity-50"
+                      title="Desempaquetar UVs reales sin solapamiento usando xatlas-wasm"
+                    >
+                      {uvUnwrapBusy ? 'UV...' : 'UV xatlas'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pbrBakeBusy || uvUnwrapBusy}
+                      onClick={() => void handleBakeScenePbr()}
+                      className="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-semibold cursor-pointer disabled:opacity-50"
+                      title="Hornear Albedo, ORM (AO+Roughness+Metalness) y Normal Map sobre la escena"
+                    >
+                      {pbrBakeBusy ? 'Bake...' : 'Bake PBR'}
+                    </button>
                   </div>
                 </div>
               </div>

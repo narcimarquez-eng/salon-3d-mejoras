@@ -56,6 +56,10 @@ export interface OptimizeOptions {
   compactSkin: boolean;
   /** Fracción de triángulos que se conserva (1 = sin cambio, 0.25 = una cuarta parte) */
   triangleRatio?: number;
+  /** Deduplicar imágenes idénticas dentro del GLB */
+  dedupImages?: boolean;
+  /** Convertir PNG opacos no-normales a JPEG cuando ocupe menos (por defecto true) */
+  recompressOpaqueImages?: boolean;
 }
 
 export interface SizeBreakdown {
@@ -753,7 +757,8 @@ export async function optimizeGlb(
       const canvas = sourceToCanvas(bitmap, w, h);
       bitmap.close();
       const opaque = isOpaque(canvas);
-      const toJpeg = opaque && !normalImages.has(i);
+      const allowJpeg = options.recompressOpaqueImages !== false;
+      const toJpeg = allowJpeg && opaque && !normalImages.has(i);
       const outMime = toJpeg ? 'image/jpeg' : 'image/png';
       if (outMime === mime && scale === 1) continue;
       const out = await canvasToBytes(canvas, outMime, options.jpegQuality);
@@ -814,6 +819,69 @@ export async function optimizeGlb(
       }
     }
     if (joints || weights) notes.push(`Huesos: ${joints} accesores de índices a 8 bits y ${weights} de pesos a 16 bits.`);
+  }
+
+  // 4b. Deduplicar imágenes idénticas (mismo mimeType, tamaño y contenido byte a byte)
+  if (options.dedupImages && Array.isArray(json.images) && json.images.length > 1) {
+    const hashBytes = (arr: Uint8Array): string => {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < arr.length; i++) {
+        h ^= arr[i];
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+      return `${arr.length}:${h.toString(16)}`;
+    };
+    const buckets = new Map<string, number[]>();
+    const imgRemapDedup = new Map<number, number>();
+    const dedupedImages: Json[] = [];
+    let removedCount = 0;
+    for (let i = 0; i < json.images.length; i++) {
+      const im = json.images[i];
+      if (im.bufferView === undefined || !views[im.bufferView]) {
+        imgRemapDedup.set(i, dedupedImages.length);
+        dedupedImages.push(im);
+        continue;
+      }
+      const b = views[im.bufferView];
+      const mime = im.mimeType || 'image/png';
+      const key = `${mime}:${hashBytes(b)}`;
+      const candidates = buckets.get(key) || [];
+      let matchIdx = -1;
+      for (const cand of candidates) {
+        const cb = views[dedupedImages[cand].bufferView];
+        if (cb && cb.byteLength === b.byteLength) {
+          let same = true;
+          for (let k = 0; k < b.length; k++) {
+            if (cb[k] !== b[k]) { same = false; break; }
+          }
+          if (same) { matchIdx = cand; break; }
+        }
+      }
+      if (matchIdx >= 0) {
+        imgRemapDedup.set(i, matchIdx);
+        removedCount++;
+      } else {
+        const newIdx = dedupedImages.length;
+        imgRemapDedup.set(i, newIdx);
+        dedupedImages.push(im);
+        candidates.push(newIdx);
+        buckets.set(key, candidates);
+      }
+    }
+    if (removedCount > 0) {
+      for (const t of json.textures || []) {
+        if (typeof t.source === 'number' && imgRemapDedup.has(t.source)) {
+          t.source = imgRemapDedup.get(t.source);
+        }
+        for (const ext of Object.values(t.extensions || {})) {
+          if (typeof (ext as Json).source === 'number' && imgRemapDedup.has((ext as Json).source)) {
+            (ext as Json).source = imgRemapDedup.get((ext as Json).source);
+          }
+        }
+      }
+      json.images = dedupedImages;
+      notes.push(`${removedCount} imagen(es) duplicada(s) eliminada(s).`);
+    }
   }
 
   // 5. Quitar vistas de buffer sin uso (p. ej. imágenes reemplazadas) y reindexar cualquier clave "bufferView"

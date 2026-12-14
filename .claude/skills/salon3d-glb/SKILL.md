@@ -89,6 +89,30 @@ node .claude/skills/salon3d-glb/scripts/capturar_y_exportar.cjs <tema>/<tema>.py
   `setCameraPose(pos, target)`, `worldPosOf(prefijo)`, `materialOf(prefijo)` (material real de
   las mallas, útil si algo sale opaco o del color equivocado) y `captureDataUrl()`.
 
+## Pipeline Fase 1–3 (`salon3d_cli.py`, Pyodide+WASM y MPFB2 CC0)
+
+- La app expone también de forma directa `window.salon3d` (`version: "3.0-phase3"`) con soporte
+  para scripts Pyodide+NumPy (`import salon`, `srgb`, `hex_color`), booleanas y SDF con
+  `manifold-3d` WASM, unwrap `xatlas-wasm`, Voxel Heat Skinning, Baker PBR (BVH AO + ORM +
+  Normal Map), dispersión Poisson-disk (`salon.scatter`), humanos paramétricos **MakeHuman / MPFB2 CC0**
+  (`salon.make_human` o panel **Humano → MakeHuman (MPFB2)** con rigs `'salon'` 19h + 11 clips,
+  `'mixamo'` 52h, `'game_engine'` 53h y 6 morph targets faciales) y validación geométrica automática.
+- CLI unificado headless:
+  ```bash
+  python3 scripts/salon3d_cli.py --auto-server --script modelo.py --runtime pyodide --shading pbr \
+    --unwrap-uv --bake-pbr --validate --quality-json calidad.json --views hero,front,side \
+    --out-prefix salida/v1 --export-glb salida/modelo.glb
+  ```
+- Para humanos MPFB2 directos desde CLI (sin script ni Blender instalado):
+  ```bash
+  python3 scripts/salon3d_cli.py --auto-server --make-human athletic_female --rig mixamo \
+    --shading pbr --validate --views hero,front --out-prefix salida/h1 --export-glb salida/humano.glb
+  ```
+- Si se pasa `--compare-ref ref.png --compare-view front`, calcula la IoU de silueta en disco,
+  y con `--fail-on-quality` devuelve código de salida 2 ante mallas flotantes (`FLOATING_MESH`),
+  normales invertidas (`INVERTED_NORMALS`) o coordenadas `NaN`.
+- Recompilación de assets CC0 MPFB2 (`public/mpfb/`): `python3 scripts/build_mpfb_assets.py`.
+
 ## Ramas y publicación
 
 - Trabaja en la rama de desarrollo de la sesión (hasta ahora `claude/eager-galileo-l27y51`).

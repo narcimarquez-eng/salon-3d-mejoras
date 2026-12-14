@@ -4,6 +4,7 @@ import { computeCreatureRig, computeSkinWeights3D } from './creatureRig';
 import { createCreatureAnimationClips } from './creatureAnimations';
 import { createSkeletonBones, createHumanAnimationClips, HumanRig } from './humanRig';
 import { exportHumanToGLBBytes } from './exportHuman';
+import { createVoxelHeatSolver, computeVoxelHeatSkinWeights, type SkinMethod } from '../utils/voxelSkinning';
 
 // ============================================================================
 // ANIMAR UN MODELO CUALQUIERA COMO CUADRÚPEDO
@@ -140,7 +141,8 @@ function collectParts(root: THREE.Object3D, facing: number): { parts: Part[]; bo
  */
 export async function rigQuadrupedFromObject(
   root: THREE.Object3D,
-  facing: QuadrupedFacing = 0
+  facing: QuadrupedFacing = 0,
+  skinMethod: SkinMethod = 'voxel_heat'
 ): Promise<QuadrupedRigResult> {
   const { parts, box, total } = collectParts(root, facing);
 
@@ -188,7 +190,7 @@ export async function rigQuadrupedFromObject(
   const { root: rootBone, bones } = createSkeletonBones(built.rig);
   const skeleton = new THREE.Skeleton(bones);
 
-  // 4. Cada pieza pasa a SkinnedMesh unida a sus huesos más cercanos (en 3D)
+  // 4. Cada pieza pasa a SkinnedMesh unida a sus huesos (Voxel Heat Diffusion o distancia 3D)
   const model = new THREE.Group();
   model.name = 'Cuadrupedo_Animado';
   model.add(rootBone);
@@ -196,9 +198,19 @@ export async function rigQuadrupedFromObject(
   // El esqueleto calculó su pose de reposo al crearse, antes de colocar los huesos:
   // se recalcula ahora que cada hueso está en su sitio (si no, la malla sale estirada).
   skeleton.calculateInverses();
+  const heatSolver =
+    skinMethod === 'voxel_heat'
+      ? createVoxelHeatSolver(
+          parts.map((p) => p.geo),
+          built.rig,
+          { gridResolution: 44, iterations: 40 }
+        )
+      : null;
   for (const p of parts) {
     const pos = p.geo.attributes.position.array as Float32Array;
-    const skin = computeSkinWeights3D(built.rig, pos, height);
+    const skin = heatSolver
+      ? heatSolver.samplePositions(pos)
+      : computeSkinWeights3D(built.rig, pos, height);
     p.geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skin.index, 4));
     p.geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skin.weight, 4));
     const sm = new THREE.SkinnedMesh(p.geo, p.mat);
@@ -374,7 +386,8 @@ function buildArrowGeometry(len: number): THREE.BufferGeometry {
 
 export async function rigHumanoidFromObject(
   root: THREE.Object3D,
-  facing: QuadrupedFacing = 0
+  facing: QuadrupedFacing = 0,
+  skinMethod: SkinMethod = 'voxel_heat'
 ): Promise<HumanoidRigResult> {
   const { parts, box } = collectParts(root, facing);
   const H = Math.max(1e-6, box.max.y - box.min.y);
@@ -429,13 +442,33 @@ export async function rigHumanoidFromObject(
   const blocked = new Set<string>();
   for (const side of separatedSides) for (const n of armChain(side).slice(1)) blocked.add(n);
   // Pesos con solo algunos huesos: los índices se pasan a los del esqueleto completo
-  const skinWith = (names: string[], pos: Float32Array) => {
-    const sub: HumanRig = { bones: bodyRig.bones.filter((b) => names.includes(b.name)) };
-    const sk = computeSkinWeights3D(sub, pos, H);
-    for (let i = 0; i < sk.index.length; i++) sk.index[i] = idx(sub.bones[sk.index[i]].name);
+  const remapSubIndices = (sub: HumanRig, sk: { index: Uint16Array; weight: Float32Array }) => {
+    for (let i = 0; i < sk.index.length; i++) {
+      if (sk.weight[i] > 0) sk.index[i] = idx(sub.bones[sk.index[i]].name);
+    }
     return sk;
   };
+  const skinWith = (names: string[], pos: Float32Array, geo?: THREE.BufferGeometry) => {
+    const sub: HumanRig = { bones: bodyRig.bones.filter((b) => names.includes(b.name)) };
+    const sk =
+      skinMethod === 'voxel_heat' && geo
+        ? computeVoxelHeatSkinWeights(geo, sub, { gridResolution: 36, iterations: 36 })
+        : computeSkinWeights3D(sub, pos, H);
+    return remapSubIndices(sub, sk);
+  };
   const bodyNames = bodyRig.bones.map((b) => b.name).filter((n) => !blocked.has(n));
+  const bodySubRig: HumanRig =
+    blocked.size > 0
+      ? { bones: bodyRig.bones.filter((b) => bodyNames.includes(b.name)) }
+      : bodyRig;
+  const bodyPartGeos = parts
+    .filter((p) => !p.prop && !BACK_PART.test(p.name) && !armSideOf.has(p))
+    .map((p) => p.geo);
+  const bodyHeatSolver =
+    skinMethod === 'voxel_heat' && bodyPartGeos.length > 0
+      ? createVoxelHeatSolver(bodyPartGeos, bodySubRig, { gridResolution: 44, iterations: 40 })
+      : null;
+
   for (const p of parts) {
     const pos = p.geo.attributes.position.array as Float32Array;
     let skin: { index: Uint16Array; weight: Float32Array };
@@ -455,7 +488,9 @@ export async function rigHumanoidFromObject(
     } else if (BACK_PART.test(p.name)) {
       skin = rigidSkin(pos.length / 3, 'Chest');
     } else if (armSideOf.has(p)) {
-      skin = skinWith(armChain(armSideOf.get(p)!), pos);
+      skin = skinWith(armChain(armSideOf.get(p)!), pos, p.geo);
+    } else if (bodyHeatSolver) {
+      skin = remapSubIndices(bodySubRig, bodyHeatSolver.samplePositions(pos));
     } else if (blocked.size > 0) {
       skin = skinWith(bodyNames, pos);
     } else {

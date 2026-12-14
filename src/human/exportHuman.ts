@@ -456,7 +456,10 @@ function mergeStaticMeshesForExport(root: THREE.Object3D, animatedNames: Set<str
 
         for (const mesh of list) mesh.removeFromParent();
         const combined = new THREE.Mesh(merged, list[0].material as THREE.Material);
-        combined.name = `Fusion_${index}_${list.length}piezas`;
+        const rawMatName = ((list[0].material as THREE.Material)?.name || `Material_${index}`)
+          .replace(/[^a-zA-Z0-9_-]+/g, '_')
+          .slice(0, 48);
+        combined.name = `${rawMatName || `Material_${index}`}_${list.length}piezas`;
         combined.castShadow = list[0].castShadow;
         combined.receiveShadow = list[0].receiveShadow;
         combined.frustumCulled = true;
@@ -473,6 +476,17 @@ function mergeStaticMeshesForExport(root: THREE.Object3D, animatedNames: Set<str
   return fused;
 }
 
+export interface ExportHumanOptions {
+  rootName?: string;
+  mergeByMaterial?: boolean;
+  stripGround?: boolean;
+}
+
+function sanitizeRootName(raw: string): string {
+  const cleaned = raw.trim().replace(/[^a-zA-Z0-9_.\- ]+/g, '_').replace(/\s+/g, '_');
+  return cleaned || 'Salon3D_Modelo';
+}
+
 /** Nombres de nodo a los que apunta alguna pista de animación. */
 function animatedNodeNames(animations: THREE.AnimationClip[]): Set<string> {
   const names = new Set<string>();
@@ -487,9 +501,33 @@ function animatedNodeNames(animations: THREE.AnimationClip[]): Set<string> {
 
 function prepareObjectForGLTFExport(
   root: THREE.Object3D,
-  animatedNames: Set<string> = new Set()
+  animatedNames: Set<string> = new Set(),
+  options: ExportHumanOptions = {}
 ): THREE.Object3D {
   const copy = hasSkinOrBones(root) ? SkeletonUtils.clone(root) : root.clone(true);
+
+  const INTERNAL_ROOT_NAMES = new Set([
+    'active_model_group',
+    'Blender_Scene_Root',
+    'Golem_Enemigo_LowPoly',
+    '',
+  ]);
+  let hasGolemChild = false;
+  copy.traverse((o) => {
+    if (o !== copy && o.name && o.name.startsWith('Golem_')) hasGolemChild = true;
+  });
+  if (options.rootName && options.rootName.trim()) {
+    copy.name = sanitizeRootName(options.rootName);
+  } else if (INTERNAL_ROOT_NAMES.has(copy.name) && !(copy.name === 'Golem_Enemigo_LowPoly' && hasGolemChild)) {
+    copy.name = 'Salon3D_Modelo';
+  }
+  copy.children.forEach((ch) => {
+    if (ch.name === 'Blender_Scene_Root') {
+      ch.name = options.rootName && options.rootName.trim()
+        ? `${sanitizeRootName(options.rootName)}_Escena`
+        : 'Escena';
+    }
+  });
 
   copy.traverse((o) => {
     const bone = o as THREE.Bone;
@@ -512,10 +550,19 @@ function prepareObjectForGLTFExport(
   copy.scale.set(1, 1, 1);
   copy.updateMatrix();
 
-  // Eliminar contornos de tinta, helpers del visor y mallas sin vértices
+  const isGroundNode = (o: THREE.Object3D): boolean => {
+    if (!options.stripGround) return false;
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || (mesh as THREE.SkinnedMesh).isSkinnedMesh) return false;
+    if (mesh.children.length > 0) return false;
+    if (mesh.name && animatedNames.has(mesh.name)) return false;
+    return /^(suelo|ground|pedestal|piso_base)(_|\b)/i.test(mesh.name || '') || /\bsuelo\b/i.test(mesh.name || '');
+  };
+
+  // Eliminar contornos de tinta, helpers del visor, mallas sin vértices (y suelo si stripGround)
   const toRemove: THREE.Object3D[] = [];
   copy.traverse((o) => {
-    if (o !== copy && shouldStripObjectFromExport(o)) {
+    if (o !== copy && (shouldStripObjectFromExport(o) || isGroundNode(o))) {
       toRemove.push(o);
     }
   });
@@ -553,7 +600,14 @@ function prepareObjectForGLTFExport(
     // Mallas en triángulos sueltos (fotos proyectadas, from_pydata): se unen los vértices
     // repetidos (misma posición, normal, UV y pesos). El .glb pesa 3-5 veces menos y se ve igual.
     if (!mesh.geometry.index && mesh.geometry.attributes.position?.count > 0) {
-      mesh.geometry = mergeVertices(mesh.geometry, 1e-5);
+      try {
+        const mergedGeo = mergeVertices(mesh.geometry, 1e-5);
+        if (mergedGeo && mergedGeo.attributes?.position) {
+          mesh.geometry = mergedGeo;
+        }
+      } catch (weldErr) {
+        console.warn('mergeVertices omitido en exportación:', weldErr);
+      }
     }
 
     // Si el material actual es de visualización temporal (Toon/Matcap/Normal) y
@@ -576,7 +630,9 @@ function prepareObjectForGLTFExport(
 
   // Fundir por material DESPUÉS de normalizar: así la firma mira el material
   // final que va a ir al .glb, no el del visor.
-  mergeStaticMeshesForExport(copy, animatedNames);
+  if (options.mergeByMaterial !== false) {
+    mergeStaticMeshesForExport(copy, animatedNames);
+  }
 
   return copy;
 }
@@ -619,11 +675,12 @@ function filterValidAnimations(
 /** Serializa cualquier objeto 3D (personaje, monstruo o escena bpy) a bytes .glb. */
 export function exportHumanToGLBBytes(
   object: THREE.Object3D,
-  animations: THREE.AnimationClip[] = []
+  animations: THREE.AnimationClip[] = [],
+  options: ExportHumanOptions = {}
 ): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     try {
-      const prepared = prepareObjectForGLTFExport(object, animatedNodeNames(animations));
+      const prepared = prepareObjectForGLTFExport(object, animatedNodeNames(animations), options);
       const validAnimations = filterValidAnimations(prepared, animations);
       const exporter = new GLTFExporter();
       exporter.parse(

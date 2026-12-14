@@ -2,7 +2,9 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 import crypto from 'crypto';
+import { execFile } from 'child_process';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
@@ -134,6 +136,16 @@ PUNTO 7. ANIMACIÓN EN VIVO A 60 FPS ('bpy.anim.*'), ÁLGEBRA 'mathutils' Y SINT
   * bpy.anim.water(obj, speed=2.2, amplitude=0.12, frequency=2.5) # Olas y cáusticas animadas en tiempo real
   * bpy.anim.loop(obj, type='TURNTABLE', speed=1.0, amplitude=0.15, axis='Y') # Tipos: 'TURNTABLE', 'HOVER', 'PULSE', 'PENDULUM'
 - Álgebra y Sintaxis: mathutils.Vector, Euler, Matrix, Quaternion, operador @ (Matrix @ Vector), numpy as np, comprensiones de listas/dicts, slicing arr[::-1], f-strings y clases bpy.types.Operator.
+
+PUNTO 8. HUMANOS MAKEHUMAN/MPFB2, SCATTER POISSON Y TEXTURIZADO PBR PROCEDURAL ('salon.*'):
+- Personajes humanos paramétricos CC0 listos para juego (solo Pyodide, 'import salon'):
+  * salon.make_human(name="Heroe", gender=0.85, age=0.45, muscle=0.8, weight=0.45, height=0.65, proportions=0.8, race={"african":0.1,"asian":0.2,"caucasian":0.7}, fine={"torsoVShape":0.4,"cheekbones":0.3}, expressions={"Smile":0.5}, rig="salon", clothing="basewear", location=(0,0,0))
+  * Rigs soportados: 'salon' (19 huesos + 11 AnimationClips), 'mixamo' (52 huesos), 'game_engine' (53 huesos UE/Unity), 'none'.
+- Dispersión Poisson-disk ponderada por área de triángulos (ideal para vegetación, rocas, cristales o remaches):
+  * salon.scatter(surface_obj, instance_obj, count=40, min_dist=0.18, max_slope_deg=45, align_normal=0.85, scale_min=0.7, scale_max=1.3, seed=42)
+- Weathering 3D sin costuras UV y horneado PBR real (BVH AO + ORM compartido + Normal Map):
+  * salon.weathering(moss=0.6, snow=0.0, dust=0.2, rust=0.0, dirt=0.35, edge_wear=0.3, ao_strength=0.7)
+  * salon.bake_pbr(resolution=512, ao_samples=12) # Genera Albedo sRGB, mapa ORM y Normal Map sobre la escena.
 
 REGLAS IMPORTANTES:
 - Adapta SIEMPRE la geometría, los materiales PBR y las 38 texturas exactamente al elemento pedido por el usuario.
@@ -1537,6 +1549,41 @@ Usa exactamente estos rangos (X, Y, Z) para colocar nuevos puntos o piezas sin d
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.end(entry.buffer);
+  });
+
+  const pyodideDir = path.join(__dirname, 'node_modules', 'pyodide');
+  if (fs.existsSync(pyodideDir)) {
+    app.use('/pyodide', express.static(pyodideDir));
+  }
+
+  app.get('/api/blender/status', (_req, res) => {
+    const executable = process.env.BLENDER_BIN || 'blender';
+    try {
+      execFile(executable, ['--version'], { timeout: 2500 }, (err, stdout) => {
+        if (err) {
+          res.json({
+            available: false,
+            version: null,
+            executable,
+            error: err.message,
+          });
+          return;
+        }
+        const firstLine = String(stdout || '').trim().split(/\r?\n/)[0] || null;
+        res.json({
+          available: true,
+          version: firstLine,
+          executable,
+        });
+      });
+    } catch (err: any) {
+      res.json({
+        available: false,
+        version: null,
+        executable,
+        error: err?.message || String(err),
+      });
+    }
   });
 
   if (process.env.NODE_ENV !== 'production') {

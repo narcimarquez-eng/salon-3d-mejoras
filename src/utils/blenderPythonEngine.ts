@@ -43,6 +43,17 @@ import {
   preloadColorMapImages,
   slugifyTextureId,
 } from './textureLibrary';
+import { booleanGeometries, type BooleanOp } from './manifoldEngine';
+import { applyOriginSet, type OriginSetMode } from './proceduralGeometry';
+import { unwrapObjectUVs } from './uvUnwrapper';
+import {
+  executeWithPyodide,
+  shouldPreferPyodide,
+  type BpyRuntimeMode,
+} from './pyodideEngine';
+import type { MaterialSetupCallback } from './sceneBuilder';
+
+export type { BpyRuntimeMode };
 
 // PURGA DEFENSIVA INMEDIATA: NUNCA extender Object.prototype (propiedades como 'get' o 'value'
 // rompen la especificación ECMAScript de descriptores en Object.defineProperty para React y librerías).
@@ -73,6 +84,8 @@ export interface ScriptExecutionResult {
   verticesModified: number;
   objectsCreated?: number;
   coordinateModeUsed?: 'blender_z_up' | 'studio_y_up';
+  clips?: THREE.AnimationClip[];
+  runtimeUsed?: 'transpiler' | 'pyodide';
   error?: string;
   errorLine?: number;
   errorSourceCode?: string;
@@ -3930,54 +3943,58 @@ function extractPyArgs(
   return result;
 }
 
+export interface BlenderExecutionCallbacks {
+  onTextureChange?: (texName: TexturePatternType) => void;
+  onTextureSettingsChange?: (opts: {
+    activeTexture?: TexturePatternType;
+    repeatScale?: number;
+    bumpIntensity?: number;
+    useNaturalColor?: boolean;
+  }) => void;
+  onColorChange?: (colorHex: string) => void;
+  onRenderEngineChange?: (engine: 'eevee' | 'cycles' | 'cel' | 'matcap' | 'normals' | 'original') => void;
+  onRenderSettingsChange?: (partial: {
+    normalSmoothing?: number;
+    outlineThickness?: number;
+    outlineOpacity?: number;
+    ssaoIntensity?: number;
+    bgColor?: string;
+    autoRotate?: boolean;
+    autoRotateSpeed?: number;
+    aaMode?: 'SMAA' | 'FXAA';
+    matcapPreset?: MatcapPresetId;
+    wireframe?: boolean;
+    showPedestalGrid?: boolean;
+    lightIntensity?: number;
+    lightAngle?: number;
+    followCameraLight?: boolean;
+    eeveeBloomIntensity?: number;
+    eeveeEnvIntensity?: number;
+    envPreset?: 'studio' | 'outdoor' | 'warm' | 'night' | 'none';
+    cyclesSamples?: number;
+    cyclesClearcoat?: number;
+    cyclesRoughnessFactor?: number;
+    cyclesIor?: number;
+    cyclesGiBounceBoost?: number;
+    cyclesProgressiveAccum?: boolean;
+  }) => void;
+  onCameraPresetChange?: (preset: 'hero' | 'front' | 'closeup' | 'macro' | 'side' | 'top') => void;
+  onZoomChange?: (percent: number) => void;
+  onFrameModel?: (margin?: number) => void;
+  outlineThickness?: number;
+  outlineOpacity?: number;
+  normalSmoothing?: number;
+  coordinateMode?: BlenderCoordinateMode;
+  runtime?: BpyRuntimeMode;
+}
+
 /**
  * Entorno de ejecución compatible con **Blender 5.2** (`bpy`, `bmesh`, `mathutils`, `Principled BSDF`, `modifiers`, `def`, Z-Up y Y-Up)
  */
 export async function executeBlenderPythonScript(
   script: string,
   modelWrapper: THREE.Object3D,
-  callbacks?: {
-    onTextureChange?: (texName: TexturePatternType) => void;
-    onTextureSettingsChange?: (opts: {
-      activeTexture?: TexturePatternType;
-      repeatScale?: number;
-      bumpIntensity?: number;
-      useNaturalColor?: boolean;
-    }) => void;
-    onColorChange?: (colorHex: string) => void;
-    onRenderEngineChange?: (engine: 'eevee' | 'cycles' | 'cel' | 'matcap' | 'normals' | 'original') => void;
-    onRenderSettingsChange?: (partial: {
-      normalSmoothing?: number;
-      outlineThickness?: number;
-      outlineOpacity?: number;
-      ssaoIntensity?: number;
-      bgColor?: string;
-      autoRotate?: boolean;
-      autoRotateSpeed?: number;
-      aaMode?: 'SMAA' | 'FXAA';
-      matcapPreset?: MatcapPresetId;
-      wireframe?: boolean;
-      showPedestalGrid?: boolean;
-      lightIntensity?: number;
-      lightAngle?: number;
-      followCameraLight?: boolean;
-      eeveeBloomIntensity?: number;
-      eeveeEnvIntensity?: number;
-      cyclesSamples?: number;
-      cyclesClearcoat?: number;
-      cyclesRoughnessFactor?: number;
-      cyclesIor?: number;
-      cyclesGiBounceBoost?: number;
-      cyclesProgressiveAccum?: boolean;
-    }) => void;
-    onCameraPresetChange?: (preset: 'hero' | 'front' | 'closeup' | 'macro' | 'side' | 'top') => void;
-    onZoomChange?: (percent: number) => void;
-    onFrameModel?: (margin?: number) => void;
-    outlineThickness?: number;
-    outlineOpacity?: number;
-    normalSmoothing?: number;
-    coordinateMode?: BlenderCoordinateMode;
-  }
+  callbacks?: BlenderExecutionCallbacks
 ): Promise<ScriptExecutionResult> {
   ensurePythonArrayMethods();
   // Las imágenes de mapa de color deben estar en memoria para resolver mat.color_map de forma síncrona
@@ -3989,6 +4006,76 @@ export async function executeBlenderPythonScript(
 
   const cleanedRawScript = stripMarkdownCodeFences(script);
   const coordMode = callbacks?.coordinateMode ?? 'auto';
+  const requestedRuntime: BpyRuntimeMode = callbacks?.runtime ?? 'auto';
+  const usePyodide =
+    requestedRuntime === 'pyodide' ||
+    (requestedRuntime === 'auto' && shouldPreferPyodide(cleanedRawScript));
+
+  if (usePyodide) {
+    const gradientTex = createThreeToneGradientTexture();
+    const outThick = callbacks?.outlineThickness ?? 1.25;
+    const outOpac = callbacks?.outlineOpacity ?? 0.9;
+
+    const pyApplyMaterial: MaterialSetupCallback = (mesh, matSpec, fallbackColor) => {
+      const baseCol = matSpec
+        ? new THREE.Color(matSpec.color[0], matSpec.color[1], matSpec.color[2])
+        : parsePythonColor(fallbackColor ?? '#cbd5e1');
+      const emCol =
+        matSpec && matSpec.emissionStrength > 0
+          ? new THREE.Color(matSpec.emissionColor[0], matSpec.emissionColor[1], matSpec.emissionColor[2])
+          : undefined;
+      const texPat = matSpec?.texture ? resolveTexturePatternId(matSpec.texture) : undefined;
+      const pbrProps: ExtendedPBRMaterialProps = {
+        metallic: matSpec?.metallic ?? 0.2,
+        roughness: matSpec?.roughness ?? 0.38,
+        clearcoat: matSpec?.clearcoat,
+        ior: matSpec?.ior ?? 1.45,
+        transmission: matSpec?.transmission,
+        alpha: matSpec?.alpha ?? 1.0,
+        emissionColor: emCol,
+        emissionStrength: matSpec?.emissionStrength ?? 0,
+        texturePattern: texPat,
+        textureRepeat: matSpec?.textureRepeat,
+        bumpScale: matSpec?.bumpStrength,
+        colorMapId: matSpec?.colorMap || undefined,
+        colorMapTileMeters: matSpec?.colorMapScale,
+      };
+      configureNewlySpawnedMesh(mesh, baseCol, gradientTex, outThick, outOpac, pbrProps);
+      if (
+        texPat ||
+        pbrProps.colorMapId ||
+        (matSpec?.emissionStrength ?? 0) > 0 ||
+        (matSpec?.clearcoat ?? 0) > 0 ||
+        (matSpec?.transmission ?? 0) > 0 ||
+        (matSpec?.alpha ?? 1) < 0.999
+      ) {
+        applyMaterialToThreeMesh(
+          mesh,
+          baseCol,
+          pbrProps.metallic ?? 0.2,
+          pbrProps.roughness ?? 0.38,
+          emCol,
+          pbrProps.emissionStrength ?? 0,
+          pbrProps
+        );
+      }
+      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh && mesh.userData.outlineMesh) {
+        const om = mesh.userData.outlineMesh as THREE.Mesh;
+        mesh.remove(om);
+        delete mesh.userData.outlineMesh;
+      }
+    };
+
+    return await executeWithPyodide(cleanedRawScript, modelWrapper as THREE.Group, {
+      coordinateMode: coordMode,
+      callbacks,
+      applyMaterial: pyApplyMaterial,
+      clearAnimations: clearBlenderAnimations,
+      finalizeBlenderRun,
+      prepareNormals: prepareGeometryNormals,
+    });
+  }
+
   const isZUp =
     coordMode === 'blender_z_up'
       ? true
@@ -5227,6 +5314,8 @@ export async function executeBlenderPythonScript(
   interface PendingModifier {
     name: string;
     type: string;
+    operation?: string;
+    object?: any;
     levels: number;
     render_levels: number;
     use_axis: boolean[];
@@ -5965,6 +6054,37 @@ export async function executeBlenderPythonScript(
             mesh.geometry.computeVertexNormals();
           }
           logs.push(`Modifier SOLIDIFY (thickness=${rawThick}) aplicado sobre '${mesh.name}'.`);
+        }
+      } else if (mType === 'BOOLEAN') {
+        const toolObjProxy =
+          typeof mod.object === 'string'
+            ? allObjectProxies.find((p) => p.name === mod.object)
+            : mod.object;
+        const toolMesh: THREE.Mesh | undefined = toolObjProxy?._threeMesh;
+        if (toolMesh && toolMesh.geometry) {
+          const opRaw = String(mod.operation || 'DIFFERENCE').toUpperCase();
+          const op: BooleanOp =
+            opRaw === 'UNION' || opRaw === 'INTERSECT' ? (opRaw as BooleanOp) : 'DIFFERENCE';
+          mesh.updateMatrixWorld(true);
+          toolMesh.updateMatrixWorld(true);
+          const worldBoolGeo = await booleanGeometries(op, mesh.geometry, [toolMesh.geometry], {
+            baseMatrix: mesh.matrixWorld,
+            toolMatrices: [toolMesh.matrixWorld],
+            creaseAngleDeg: 35,
+          });
+          worldBoolGeo.applyMatrix4(mesh.matrixWorld.clone().invert());
+          worldBoolGeo.computeBoundingBox();
+          worldBoolGeo.computeBoundingSphere();
+          mesh.geometry.dispose();
+          mesh.geometry = worldBoolGeo;
+          prepareGeometryNormals(mesh);
+          if (mesh.userData.outlineMesh) {
+            (mesh.userData.outlineMesh as THREE.Mesh).geometry = worldBoolGeo;
+          }
+          toolMesh.visible = false;
+          logs.push(
+            `Modifier BOOLEAN (${op}) aplicado sobre '${mesh.name}' usando '${toolMesh.name}'.`
+          );
         }
       }
     }
@@ -7611,7 +7731,21 @@ export async function executeBlenderPythonScript(
         },
         shade_auto_smooth: () => {},
         shade_flat: () => {},
-        origin_set: () => {},
+        origin_set: (...rawArgs: unknown[]) => {
+          const opts = extractPyArgs(rawArgs, ['type', 'center'], { type: 'ORIGIN_GEOMETRY' });
+          const m = currentActiveObjProxy?._threeMesh as THREE.Mesh | undefined;
+          if (!m) return;
+          const modeRaw = String(opts.type || 'ORIGIN_GEOMETRY').toUpperCase();
+          const mode: OriginSetMode =
+            modeRaw === 'GEOMETRY_ORIGIN' ||
+            modeRaw === 'ORIGIN_CENTER_OF_MASS' ||
+            modeRaw === 'ORIGIN_CENTER_OF_VOLUME' ||
+            modeRaw === 'ORIGIN_CURSOR'
+              ? (modeRaw as OriginSetMode)
+              : 'ORIGIN_GEOMETRY';
+          applyOriginSet(m, mode);
+          logs.push(`bpy.ops.object.origin_set(type='${mode}') aplicado en '${m.name}'.`);
+        },
         join: () => {},
         duplicate: () => {
           if (currentActiveObjProxy && currentActiveObjProxy.copy) {
@@ -9038,6 +9172,42 @@ export async function executeBlenderPythonScript(
             `bpy.ops.uv.project_mosaic: proyección UV '${opts.projection || 'FLAT'}' aplicada a '${m.name}'.`
           );
         },
+        smart_project: (...rawArgs: unknown[]) => {
+          const opts = extractPyArgs(rawArgs, ['angle_limit', 'island_margin', 'object'], {
+            angle_limit: 66.0,
+            island_margin: 0.02,
+            object: null,
+          });
+          const targetObj = opts.object ?? currentActiveObjProxy;
+          const m: THREE.Mesh | undefined = targetObj?._threeMesh;
+          if (!m) return;
+          const padding = Math.max(1, Math.round((Number(opts.island_margin) || 0.02) * 100));
+          pendingAsyncTasks.push(
+            unwrapObjectUVs(m, { packOptions: { padding, bilinear: true } }).then((res) => {
+              logs.push(
+                `bpy.ops.uv.smart_project (xatlas): '${m.name}' -> ${res.chartCount} charts (${res.width}x${res.height}).`
+              );
+            })
+          );
+        },
+        unwrap: (...rawArgs: unknown[]) => {
+          const opts = extractPyArgs(rawArgs, ['method', 'margin', 'object'], {
+            method: 'ANGLE_BASED',
+            margin: 0.02,
+            object: null,
+          });
+          const targetObj = opts.object ?? currentActiveObjProxy;
+          const m: THREE.Mesh | undefined = targetObj?._threeMesh;
+          if (!m) return;
+          const padding = Math.max(1, Math.round((Number(opts.margin) || 0.02) * 100));
+          pendingAsyncTasks.push(
+            unwrapObjectUVs(m, { packOptions: { padding, bilinear: true } }).then((res) => {
+              logs.push(
+                `bpy.ops.uv.unwrap (xatlas): '${m.name}' -> ${res.chartCount} charts (${res.width}x${res.height}).`
+              );
+            })
+          );
+        },
       }),
       view3d: {
         camera_preset: (...rawArgs: unknown[]) => {
@@ -9116,6 +9286,7 @@ export async function executeBlenderPythonScript(
               'progressive',
               'bloom',
               'env_intensity',
+              'env_preset',
             ],
             { engine: 'CYCLES' }
           );
@@ -9135,7 +9306,13 @@ export async function executeBlenderPythonScript(
           if (opts.gi_bounce !== undefined) partial.cyclesGiBounceBoost = Math.max(0.6, Math.min(2.4, Number(opts.gi_bounce)));
           if (opts.progressive !== undefined) partial.cyclesProgressiveAccum = Boolean(opts.progressive);
           if (opts.bloom !== undefined) partial.eeveeBloomIntensity = Math.max(0, Math.min(1.8, Number(opts.bloom)));
-          if (opts.env_intensity !== undefined) partial.eeveeEnvIntensity = Math.max(0.2, Math.min(3.0, Number(opts.env_intensity)));
+          if (opts.env_intensity !== undefined) partial.eeveeEnvIntensity = Math.max(0.0, Math.min(3.0, Number(opts.env_intensity)));
+          if (opts.env_preset !== undefined) {
+            const p = String(opts.env_preset).trim().toLowerCase();
+            if (p === 'studio' || p === 'outdoor' || p === 'warm' || p === 'night' || p === 'none') {
+              partial.envPreset = p;
+            }
+          }
           if (Object.keys(partial).length > 0) {
             callbacks?.onRenderSettingsChange?.(partial);
           }
@@ -10458,6 +10635,66 @@ export async function executeBlenderPythonScript(
     return out;
   };
 
+  const pyHexColor = (...rawArgs: unknown[]): [number, number, number, number] => {
+    const opts = extractPyArgs(rawArgs, ['hex', 'a'], { hex: '#ffffff', a: 1.0 });
+    const rawHex = opts.hex ?? rawArgs[0] ?? '#ffffff';
+    const alpha = Math.max(0, Math.min(1, Number(opts.a ?? opts.alpha ?? 1.0)));
+    const c = new THREE.Color();
+    if (typeof rawHex === 'number' && Number.isFinite(rawHex)) {
+      c.setHex(rawHex, THREE.SRGBColorSpace);
+    } else {
+      let str = String(rawHex || '#ffffff').trim();
+      if (/^[0-9a-fA-F]{3,8}$/.test(str)) str = `#${str}`;
+      if (/^#[0-9a-fA-F]{8}$/.test(str)) {
+        const parsedAlpha = parseInt(str.slice(7, 9), 16) / 255;
+        c.set(str.slice(0, 7));
+        return [c.r, c.g, c.b, rawArgs.length > 1 ? alpha : parsedAlpha];
+      }
+      try {
+        c.set(str);
+      } catch {
+        c.set('#ffffff');
+      }
+    }
+    return [c.r, c.g, c.b, alpha];
+  };
+
+  const pySrgb = (...rawArgs: unknown[]): [number, number, number, number] => {
+    if (rawArgs.length === 0) return [1, 1, 1, 1];
+    const first = rawArgs[0];
+    if (typeof first === 'string') {
+      return pyHexColor(first, rawArgs[1] ?? 1.0);
+    }
+    if (Array.isArray(first)) {
+      const r0 = Number(first[0] ?? 0);
+      const g0 = Number(first[1] ?? 0);
+      const b0 = Number(first[2] ?? 0);
+      const a0 = first.length >= 4 ? Number(first[3] ?? 1) : Number(rawArgs[1] ?? 1);
+      const scale = r0 > 1.05 || g0 > 1.05 || b0 > 1.05 ? 1 / 255 : 1;
+      const c = new THREE.Color().setRGB(
+        Math.max(0, Math.min(1, r0 * scale)),
+        Math.max(0, Math.min(1, g0 * scale)),
+        Math.max(0, Math.min(1, b0 * scale)),
+        THREE.SRGBColorSpace
+      );
+      return [c.r, c.g, c.b, Math.max(0, Math.min(1, Number.isFinite(a0) ? a0 : 1))];
+    }
+    const opts = extractPyArgs(rawArgs, ['r', 'g', 'b', 'a'], { r: 1, g: 1, b: 1, a: 1 });
+    if (typeof opts.r === 'string') return pyHexColor(opts.r, opts.a ?? 1.0);
+    const r0 = Number(opts.r ?? 0);
+    const g0 = Number(opts.g ?? 0);
+    const b0 = Number(opts.b ?? 0);
+    const a0 = Number(opts.a ?? opts.alpha ?? 1);
+    const scale = r0 > 1.05 || g0 > 1.05 || b0 > 1.05 ? 1 / 255 : 1;
+    const c = new THREE.Color().setRGB(
+      Math.max(0, Math.min(1, r0 * scale)),
+      Math.max(0, Math.min(1, g0 * scale)),
+      Math.max(0, Math.min(1, b0 * scale)),
+      THREE.SRGBColorSpace
+    );
+    return [c.r, c.g, c.b, Math.max(0, Math.min(1, Number.isFinite(a0) ? a0 : 1))];
+  };
+
   const pySum = (arr: number[], start: number = 0) =>
     Array.isArray(arr) ? arr.reduce((a, b) => a + Number(b || 0), start) : start;
 
@@ -11042,6 +11279,8 @@ export async function executeBlenderPythonScript(
         'setattr',
         'range',
         'set',
+        'srgb',
+        'hex_color',
         '__name__',
         processedCode
       );
@@ -11158,6 +11397,8 @@ export async function executeBlenderPythonScript(
       },
       bpy._range,
       (init?: any) => new Set(init || []),
+      pySrgb,
+      pyHexColor,
       '__main__'
     );
 
@@ -11186,7 +11427,8 @@ export async function executeBlenderPythonScript(
     // Solo normalizar si el script generó coordenadas descomunales (> 35m) o microscópicas (< 0.08m),
     // y alinear sobre el pedestal Y=0.02 si el objeto quedó enterrado bajo el suelo.
     let autoScaleFactor = 1;
-    if (objectsCreatedCount > 0 && meshes.length > 0) {
+    const hasSkinnedMeshes = meshes.some((m) => (m as THREE.SkinnedMesh).isSkinnedMesh);
+    if (objectsCreatedCount > 0 && meshes.length > 0 && !hasSkinnedMeshes) {
       let minX = Infinity, maxX = -Infinity;
       let minY = Infinity, maxY = -Infinity;
       let minZ = Infinity, maxZ = -Infinity;
@@ -11264,6 +11506,7 @@ export async function executeBlenderPythonScript(
       verticesModified: totalVerticesModified + manualEdits,
       objectsCreated: objectsCreatedCount,
       coordinateModeUsed: isZUp ? 'blender_z_up' : 'studio_y_up',
+      runtimeUsed: 'transpiler',
     };
   } catch (err: unknown) {
     const diag = buildDetailedPythonErrorReport(err, rawSourceLines, transpiledStatementsForDiag);
@@ -11274,6 +11517,7 @@ export async function executeBlenderPythonScript(
       executionTimeMs: Math.round(performance.now() - startTime),
       verticesModified: 0,
       coordinateModeUsed: isZUp ? 'blender_z_up' : 'studio_y_up',
+      runtimeUsed: 'transpiler',
       error: diag.shortSummary,
       errorLine: diag.errorLine,
       errorSourceCode: diag.errorSourceCode,
