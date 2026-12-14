@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor de personajes</title>
-<meta name="claude:search" content="Visor 3D para comparar personajes hechos desde hojas de vistas: el tronco con muñones de ramas, la tortuga-rinoceronte (pintada por partes y de una pieza), el ciervo felino de astas (cuadrúpedo) con y sin repaso, el robot alado con y sin repaso, el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
+<meta name="claude:search" content="Visor 3D para comparar modelos: el Toyota Auris 2007 negro hecho desde una foto y el anterior, el tronco con muñones de ramas, la tortuga-rinoceronte (pintada por partes y de una pieza), el ciervo felino de astas (cuadrúpedo) con y sin repaso, el robot alado con y sin repaso, el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -64,6 +64,10 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
+  {id: 'auris', nombre: 'Toyota Auris 2007', nota: 'Desde una foto de 3/4 y las medidas reales: carrocería de una pieza, faros, pilotos y cristales pegados',
+   quieto: '../coche_auris/auris_e150.glb', animado: '../coche_auris/auris_e150.glb'},
+  {id: 'auris_antes', nombre: 'Auris anterior', nota: 'El que había antes, sin foto',
+   quieto: '../coche_auris/coche_auris.glb', animado: '../coche_auris/coche_auris.glb'},
   {id: 'tronco', nombre: 'Tronco', nota: '5 vistas (sin profundidad): corteza desenrollada sin costuras, muñones medidos en la foto y corte con anillos',
    quieto: '../tronco/tronco.glb', animado: '../tronco/tronco.glb'},
   {id: 'tronco_proy', nombre: 'Tronco, fotos proyectadas', nota: 'Antes: las fotos proyectadas se juntaban a 45 grados con una línea',
@@ -103,6 +107,8 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
+  'auris_e150.glb': '/_blob/ef5c1784bfdf6dab378989268bbae3e5',
+  'coche_auris.glb': '/_blob/53ffffc6efd3095ba74e32f7f86baca4',
   'tronco.glb': '/_blob/f2fd583a8185b67b069374ef3890bb6b',
   'tronco_fotos_proyectadas.glb': '/_blob/0c9f42a9047a2ee514265dbe2680bf7b',
   'ciervo_felino_patas_anchas.glb': '/_blob/e8cdf324c644ff0416f12d603d67c667',
@@ -156,8 +162,8 @@ const matPeana = new THREE.MeshStandardMaterial({color: 0x15130f, roughness: 0.9
 const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
-  {sel: 'tronco', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'tronco_proy', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'auris', modelo: null, mixer: null, peana: null, x: 0},
+  {sel: 'auris_antes', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);

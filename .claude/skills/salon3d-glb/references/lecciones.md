@@ -934,3 +934,24 @@ Mira el script más parecido antes de empezar uno nuevo:
   cercano (salía una mancha blanca junto a un muñón). La columna de la vuelta se repite con
   u = 1 y las normales vienen del tronco cerrado.
 - La exportación guarda esa textura como PNG (1 MB): `scripts/png_a_jpg_glb.py` la pasa a JPEG.
+
+## Toyota Auris 2007 negro desde una foto (`coche_auris/generar_e150.py`)
+
+- Carrocería de coche: un "loft" de secciones a lo largo del coche (suelo, costado, costado
+  de cristal, techo con corona), con las líneas de techo, suelo, cintura y anchura en planta
+  como curvas PCHIP con medidas reales. Estaciones repartidas por longitud de curva (más en
+  morro y zaga) y anillo cerrado en un punto en las puntas.
+- Pasos de rueda: se quitan las caras dentro del círculo y los vértices del borde se llevan
+  al círculo (arriba en radial, abajo en horizontal: si no, salen picos bajo el parachoques);
+  forro negro detrás.
+- Faros, pilotos, rejillas, matrículas y cristales delantero y trasero: piezas finas pegadas
+  a la superficie (5–8 mm por fuera), dibujadas en (u, z) con u = distancia sobre la
+  carrocería desde el centro. El contorno a cada altura se saca con
+  `trimesh.intersections.mesh_plane` (cortar la estación más cercana da escalones y la
+  pintura asoma en rayas). Normales propias de cada pieza, no las de la carrocería.
+- No pongas piezas pegadas donde la superficie se acuesta (borde del capó): el corte
+  horizontal se arruga. El frontal del coche tiene que ser casi vertical hasta el capó.
+- Pintar zonas sobre los triángulos de la carrocería deja bordes dentados; sirve solo para
+  bordes que siguen la malla (ventanillas laterales, juntas de puertas).
+- `repaso-personaje/scripts/ver_coche.cjs`: vistas con elevación y zoom según la medida
+  mayor (`az,alt,zoom,elev`), para objetos alargados.
