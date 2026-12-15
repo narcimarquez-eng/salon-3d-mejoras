@@ -955,3 +955,29 @@ Mira el script más parecido antes de empezar uno nuevo:
   bordes que siguen la malla (ventanillas laterales, juntas de puertas).
 - `repaso-personaje/scripts/ver_coche.cjs`: vistas con elevación y zoom según la medida
   mayor (`az,alt,zoom,elev`), para objetos alargados.
+
+## Soldado: hoja de 7 vistas con albedo, profundidad, rugosidad, metálico y normales (`soldado/`)
+
+- Hoja de 2576 x 644 con los mismos ejes que la del robot alado (CX 258, CB 1269): frente,
+  espada, perfil izquierdo (mira a la izquierda), perfil derecho (mira a la derecha), espalda,
+  cenital y dos perfiles con un brazo levantado, **los dos mirando a la derecha** (uno con el
+  brazo hacia atrás y otro hacia delante). El costado izquierdo del tronco usa el espejo del
+  primero: vista "x" lado +1 con `h = -(px - centro) * E`.
+- Centros medidos con el truco del espejo: CX y CB por la silueta reflejada del frente; los
+  perfiles con brazo levantado contra el perfil derecho solo en las filas 230–470 (y quitando
+  la espada que cae dentro de sus columnas).
+- Generador del robot sin alas (`generar_relieve.py`) + espada y puño del esqueleto guerrero.
+  `preparar_texturas.py` hace el atlas de cada mapa recortando las mismas columnas (filas
+  20–630) y cambia el contorno de tinta (2 px) por el color de dentro.
+- **Cabeza aparte** ("SO_Cabeza", filas hasta la barbilla) con los perfiles normales: con los
+  perfiles de brazo levantado la cabeza no está en el mismo sitio y salían manchas de piel en
+  el pelo y un hueco oscuro en la nariz (sus caras de canto cogían el pelo).
+- Rugosidad: la del mapa deja la armadura como un espejo con RoomEnvironment; se sube el mínimo
+  (`90 + 0,65·G`) para un acero satinado.
+- **Albedo frente a imagen real**: el albedo es lo correcto para iluminar (no lleva luces
+  pintadas), pero este albedo es plano y claro: la armadura sale blanquecina. Con la imagen real
+  sale más parecida a la hoja (sombras y filos pintados). Se entregan las dos.
+- Las normales de la hoja no se usan: cada vista las da respecto a su cámara y la app proyecta
+  la foto por vistas (no hay espacio tangente común); la forma ya sale de la profundidad.
+- Siluetas: frente 0,967, perfil 0,929, espalda 0,947 a la primera. 46 k triángulos, 1,7 MB
+  quieto y 2,2 MB animado (11 animaciones; la espada va rígida con la mano).
