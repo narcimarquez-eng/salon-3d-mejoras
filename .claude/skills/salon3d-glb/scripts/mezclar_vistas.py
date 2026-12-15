@@ -31,7 +31,7 @@ config.json (coordenadas de la hoja, igual que `vista()` de los scripts):
   "rug_min": 90, "rug_k": 0.65,           # rugosidad = rug_min + rug_k * gris
   "vistas": [ {"nombre": "frente", "eje": "y", "lado": -1, "h0": .., "h1": .., "w0": .., "w1": ..,
                "c0": .., "c1": .., "r0": .., "r1": .., "peso": 1.3, "fila_min": 0, "espada": false,
-               "sin_brazos": false}, ...]
+               "sin_brazos": false, "fuera": [[0.15, 9, 180, 240]]}, ...]
 }
 h = X (eje "y") o Y (eje "x"); w = Z. La columna de la hoja es c0 + (h-h0)/(h1-h0)*(c1-c0) y la
 fila r0 + (w-w0)/(w1-w0)*(r1-r0). Las vistas con "espada": true solo pintan los triángulos que la
@@ -219,6 +219,10 @@ def main():
         ci = np.clip(np.round(cs).astype(int), 0, W - 1); ri = np.clip(np.round(rs).astype(int), 0, H - 1)
         dentro_v = (cs >= v['c0']) & (cs < v['c1']) & (rs >= max(v['r0'], v.get('fila_min', 0))) & (rs < v['r1'])
         dentro_v &= mask[ri, ci]
+        # "fuera": zonas que esta vista no pinta, [|X| mín, |X| máx, fila mín, fila máx] (filas de
+        # esta vista); p. ej. picos de hombrera junto al cuello que en el perfil caen sobre la cara
+        for xa, xb, fa, fb in v.get('fuera', []):
+            dentro_v &= ~((np.abs(P3[:, 0]) >= xa) & (np.abs(P3[:, 0]) <= xb) & (rs >= fa) & (rs <= fb))
         propio = es_esp if v.get('espada') else ~es_esp
         if v.get('sin_brazos'):
             propio = propio & ~es_brazo

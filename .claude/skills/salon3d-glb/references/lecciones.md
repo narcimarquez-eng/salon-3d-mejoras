@@ -1027,5 +1027,20 @@ Mira el script más parecido antes de empezar uno nuevo:
   vista más cercana en 3D. 20 s por GLB; atlas de 2048 px: 3,6 MB quieto y 4,7 MB animado.
 - La imagen realista que manda el usuario (2576 x 644) es la misma hoja que la de 4096 (encaja al
   escalar ×1,59): sirve de color alternativo con la misma forma y los mismos mapas.
-- Queda la línea recta de la barbilla: es la unión entre la pieza de la cabeza y el tronco
-  (geometría, no textura).
+- **Línea al lado de la barbilla (arreglado)**: el corte de la cabeza (fila 205) pasaba por
+  encima de la punta de la barbilla (que baja hasta la fila 214), así que esa punta quedaba en el
+  relieve del tronco, plana y adelantada, como un escalón. Arreglo en `generar_relieve.py`: la
+  zona de piel unida a la cara por debajo del corte (color de piel, componente conexa que pasa por
+  el centro de la fila del corte, +3 px de margen) pasa entera a la cabeza y sale del tronco.
+  **En cada personaje con cabeza aparte, mirar dónde acaba de verdad la barbilla en la hoja antes
+  de fijar la fila del corte.**
+- **Brazo suelto del antebrazo (arreglado)**: el hueso del brazo del "Animar" estaba en
+  (±0,185; 1,46) y la pieza del brazo empieza en 1,23 (bajo la hombrera): giraba desde 22 cm
+  más arriba y se despegaba (en T salía separado del hombro; en reposo el antebrazo parecía
+  suelto). `mover_huesos.py animado.glb salida.glb RightArm=-0.293,1.215,-0.001
+  LeftArm=0.288,1.215,-0.008` (centro de los vértices más altos de cada pieza, 1 cm por debajo).
+  Hay que repetirlo **cada vez que se exporta** el animado, antes de `mezclar_vistas.py`.
+- Picos de la hombrera junto al cuello pintados de piel: los perfiles ven ahí la cara (en el
+  dibujo de perfil la hombrera no llega tan arriba). `mezclar_vistas.py` admite ahora en cada
+  vista `"fuera": [[|X| mín, |X| máx, fila mín, fila máx]]`; en los perfiles del soldado 2,
+  `[[0.15, 9, 180, 240]]`. Ejemplo: `soldado2/soldado2_barbilla_brazos.jpg`.

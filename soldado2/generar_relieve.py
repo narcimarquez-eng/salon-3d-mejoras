@@ -203,8 +203,19 @@ tronco = cuerpo & ~(brazo & (cols >= CORTE_I + 13)) & ~(brazo_d & (cols <= CORTE
 # Cabeza aparte (hasta la barbilla): toma los costados de los perfiles normales; en los de
 # brazo levantado la cabeza no está en el mismo sitio y salían manchas de piel en el pelo
 FILA_CUELLO = 205
-cabeza = tronco & (rows <= FILA_CUELLO + 3)
-tronco = tronco & (rows >= FILA_CUELLO - 1) & (rows <= CORTE_PIE)
+# La barbilla baja hasta la fila 214, por debajo del corte: si se queda en el tronco sale plana,
+# como un escalón (la "línea al lado de la barbilla"). Se busca por el color de piel la zona
+# unida a la cara bajo el corte y pasa entera a la cabeza (con 3 px de margen para su contorno).
+_c = np.asarray(Image.open('hoja.png').convert('RGB')).astype(int)
+_piel = (_c[..., 0] > 140) & (_c[..., 0] > _c[..., 1] + 12) & (_c[..., 1] > _c[..., 2] + 8) \
+    & (_c[..., 0] - _c[..., 2] > 45) & (rows >= FILA_CUELLO - 25) & (rows <= FILA_CUELLO + 30) \
+    & (abs(cols - CX) < 110)
+_lab, _n = ndi.label(_piel)
+menton = (_lab == _lab[FILA_CUELLO, int(CX)]) & (rows > FILA_CUELLO - 2) if _lab[FILA_CUELLO, int(CX)] else np.zeros_like(_piel)
+menton = ndi.binary_dilation(menton, iterations=3) & tronco & (rows > FILA_CUELLO - 2)
+print('# barbilla: filas', np.nonzero(menton)[0].min(), np.nonzero(menton)[0].max(), file=sys.stderr)
+cabeza = tronco & ((rows <= FILA_CUELLO + 3) | menton)
+tronco = tronco & (rows >= FILA_CUELLO - 1) & (rows <= CORTE_PIE) & ~ndi.binary_erosion(menton, iterations=1)
 cu = rejilla(tronco, nodo, completa=completa, limite=EXT)
 
 # --- Pies: relieve en el plano Y-Z sacado del perfil derecho; el valor es X (ancho del frente) ---

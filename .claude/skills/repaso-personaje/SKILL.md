@@ -56,6 +56,8 @@ llanas qué ha mejorado, qué no y por qué.
    | Capa trasera que asoma por delante | mantenerla detrás de la delantera + 6 cm y dentro del perfil |
    | Escalones en el contorno | ajustar los nodos del borde al contorno a 1 px (`AJ_*`) |
    | Brazo pintado en el costado | texturizar los costados del torso con los perfiles de brazos alzados (pose T) |
+   | Escalón o línea bajo la barbilla | el corte cabeza/tronco pasa por encima de la punta de la barbilla: pasar a la cabeza la piel unida a la cara bajo el corte (soldado2, `menton` en `generar_relieve.py`) |
+   | Brazo que se despega del hombro o antebrazo "suelto" al animar | el hueso del brazo está por encima de la pieza (bajo la hombrera): `salon3d-glb/scripts/mover_huesos.py` a lo alto de la pieza; mirar siempre `TPose:0` e `Idle:0` de cerca |
    | Pies como bloques cuadrados, sin punta, cantos en sierra | espinilla y pie aparte como relieve en el plano del **perfil** (Y-Z): ancho de cada fila sacado del frente y planta en superelipse entre talón y puntera (más afilada hacia la puntera), suela plana. Si el perfil muestra los dos pies, separar el cercano del lejano por la profundidad (cercano claro, lejano oscuro). Receta completa: `soldado/generar_relieve.py` (`pie_de`) y lecciones de salon3d-glb, apartado Soldado |
    | Cortes en sierra, islas y franjas en la piel (donde cambia de vista) | `salon3d-glb/scripts/mezclar_vistas.py`: textura propia mezclando las vistas que ven cada punto, con visibilidad; los perfiles de brazo levantado con `sin_brazos` |
    | Pieza que se estira al animar | nombrarla para la regla de huesos correcta (Brazo, Carcaj, Arco…) |

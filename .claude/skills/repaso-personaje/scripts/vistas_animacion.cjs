@@ -1,6 +1,7 @@
 // node vistas_animacion.cjs in.glb out.png "clip:fraccion;clip:fraccion;..." [azimut=30]
 // Pone el GLB animado en ese momento de cada animación (fracción 0-1 de su duración) y lo
 // fotografía de cuerpo entero desde el azimut dado. Varias poses en una fila.
+// ALT (0-1, por defecto 0,5) y ZOOM (por defecto 0,85) acercan la cámara a una zona.
 const { chromium } = require('playwright'); const fs = require('fs');
 const [, , glb, out, spec = 'idle:0', azs = '30'] = process.argv;
 (async () => {
@@ -10,7 +11,7 @@ const [, , glb, out, spec = 'idle:0', azs = '30'] = process.argv;
   const p = await b.newPage({viewport: {width: S * vistas.length, height: S}});
   await p.goto('http://127.0.0.1:5173/');
   const data = fs.readFileSync(glb).toString('base64');
-  await p.evaluate(async ([data, vistas, S, AZ]) => {
+  await p.evaluate(async ([data, vistas, S, AZ, process_env_alt, process_env_zoom]) => {
     const THREE = await import('/node_modules/.vite/deps/three.js');
     const {GLTFLoader} = await import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js');
     const {RoomEnvironment} = await import('/node_modules/three/examples/jsm/environments/RoomEnvironment.js');
@@ -27,13 +28,13 @@ const [, , glb, out, spec = 'idle:0', azs = '30'] = process.argv;
     const g = await new GLTFLoader().parseAsync(bin, ''); s.add(g.scene); const mixer = new THREE.AnimationMixer(g.scene);
     const box = new THREE.Box3().setFromObject(g.scene); const c = box.getCenter(new THREE.Vector3()); box.min.y -= 0.15; box.max.y += 0.25;
     const h = box.max.y - box.min.y;
-    vistas.forEach(([clip, fr], i) => { const az = AZ, alt = 0.5, zoom = 0.85; mixer.stopAllAction(); const cl = g.animations.find(x => x.name === clip); if (cl) { const ac = mixer.clipAction(cl); ac.play(); mixer.setTime(cl.duration * fr); } g.scene.updateMatrixWorld(true);
+    vistas.forEach(([clip, fr], i) => { const az = AZ, alt = Number(process_env_alt), zoom = Number(process_env_zoom); mixer.stopAllAction(); const cl = g.animations.find(x => x.name === clip); if (cl) { const ac = mixer.clipAction(cl); ac.play(); mixer.setTime(cl.duration * fr); } g.scene.updateMatrixWorld(true);
       const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100); const a = az * Math.PI / 180;
       const tgt = new THREE.Vector3(c.x, box.min.y + alt * h, c.z);
       const dist = h * 2.1 / zoom;
       cam.position.set(tgt.x + Math.sin(a) * dist, tgt.y + h * 0.08 / zoom, tgt.z + Math.cos(a) * dist); cam.lookAt(tgt);
       r.setViewport(i * S, 0, S, S); r.setScissor(i * S, 0, S, S); r.render(s, cam);
     });
-  }, [data, vistas, S, AZ]);
+  }, [data, vistas, S, AZ, process.env.ALT || '0.5', process.env.ZOOM || '0.85']);
   await p.waitForTimeout(400); await p.screenshot({path: out}); await b.close();
 })();
