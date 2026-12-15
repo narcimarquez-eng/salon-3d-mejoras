@@ -994,3 +994,20 @@ Mira el script más parecido antes de empezar uno nuevo:
   oscuro (~90): umbral 125. Cada pierna sale de su perfil (la izquierda del perfil izquierdo,
   volteado a columnas del derecho). La silueta de perfil baja un poco (0,929 -> 0,923) porque la
   hoja cuenta también el pie de atrás; a la vista se parece mucho más.
+
+## Soldado 2: hoja de 4096 x 1024 con fondo transparente (`soldado2/`)
+
+- Mismo soldado en una hoja más grande (cada figura 915 px de alto en vez de ~580): color de la
+  imagen, profundidad, rugosidad y metálico, **sin albedo ni normales**. Los mapas traen de fondo
+  una textura de piedra: **la silueta sale de la transparencia** (alfa > 128), no de la
+  profundidad. Las cuatro imágenes coinciden al píxel (IoU 0,99 entre sus alfas).
+- Los dos perfiles con brazo levantado miran ahora **uno a cada lado** (izquierdo con el brazo
+  izquierdo delante, derecho con el derecho): ya no hace falta el espejo. Centros sacados
+  encajando su silueta de piernas (filas 650–990) con el perfil normal (IoU 0,98–0,99), y la
+  suma CYD + CYI por el espejo del perfil izquierdo sobre el derecho.
+- Todos los parámetros en píxeles del generador del soldado se escalaron ×1,58 (filtros, radios,
+  FINO, R, solapes) y la rejilla pasa a 4 px (8 mm, algo más fina que los 3 px = 9,6 mm del
+  primero). Los índices de columnas espejo hay que redondearlos a entero (CX y CB con ,5).
+- Resultado a la primera: siluetas 0,959 / 0,919 / 0,939, 63 k triángulos, 2,7 MB quieto y
+  3,4 MB animado. La cara, los grabados y los filos dorados salen mucho más nítidos; la textura
+  pesa más (atlas de 2287 x 940).

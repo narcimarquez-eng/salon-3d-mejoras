@@ -68,6 +68,8 @@ const MODELOS = [
    quieto: '../soldado/soldado.glb', animado: '../soldado/soldado_animado.glb'},
   {id: 'soldado_foto', nombre: 'Soldado (imagen real)', nota: 'La misma forma con el color de la imagen real (luces y brillos pintados)',
    quieto: '../soldado/soldado_foto.glb', animado: '../soldado/soldado_foto_animado.glb'},
+  {id: 'soldado2', nombre: 'Soldado 2 (hoja de 4096 px)', nota: 'Hoja más grande con fondo transparente: color de la imagen, rugosidad y metálico, forma de la profundidad; pies con la forma del perfil',
+   quieto: '../soldado2/soldado2.glb', animado: '../soldado2/soldado2_animado.glb'},
   {id: 'auris', nombre: 'Toyota Auris 2007', nota: 'Desde una foto de 3/4 y las medidas reales: carrocería de una pieza, faros, pilotos y cristales pegados',
    quieto: '../coche_auris/auris_e150.glb', animado: '../coche_auris/auris_e150.glb'},
   {id: 'auris_antes', nombre: 'Auris anterior', nota: 'El que había antes, sin foto',
@@ -115,6 +117,8 @@ const BLOB = {
   'soldado_animado.glb': '/_blob/8723dd74795e30931954f2a4830e84df',
   'soldado_foto.glb': '/_blob/50e75770c44da78b0b02d69c9bb3176b',
   'soldado_foto_animado.glb': '/_blob/7bf641d5aca96ee39b62d09caa7f1b37',
+  'soldado2.glb': '/_blob/becc66cb586a8792c24be4e84e182c00',
+  'soldado2_animado.glb': '/_blob/cf7120975b1b3a9e6db93ec22e33194f',
   'auris_e150.glb': '/_blob/ef5c1784bfdf6dab378989268bbae3e5',
   'coche_auris.glb': '/_blob/53ffffc6efd3095ba74e32f7f86baca4',
   'tronco.glb': '/_blob/f2fd583a8185b67b069374ef3890bb6b',
@@ -170,8 +174,8 @@ const matPeana = new THREE.MeshStandardMaterial({color: 0x15130f, roughness: 0.9
 const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
-  {sel: 'soldado', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'soldado_foto', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'soldado_foto', modelo: null, mixer: null, peana: null, x: 0},
+  {sel: 'soldado2', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);
