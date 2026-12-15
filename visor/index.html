@@ -70,6 +70,10 @@ const MODELOS = [
    quieto: '../soldado/soldado_foto.glb', animado: '../soldado/soldado_foto_animado.glb'},
   {id: 'soldado2', nombre: 'Soldado 2 (hoja de 4096 px)', nota: 'Hoja más grande con fondo transparente: color de la imagen, rugosidad y metálico, forma de la profundidad; pies con la forma del perfil',
    quieto: '../soldado2/soldado2.glb', animado: '../soldado2/soldado2_animado.glb'},
+  {id: 'soldado2_mezcla', nombre: 'Soldado 2 · fotos mezcladas (dibujo)', nota: 'Textura propia: en cada punto se mezclan las vistas que lo ven, sin cortes en sierra',
+   quieto: '../soldado2/soldado2_mezcla.glb', animado: '../soldado2/soldado2_mezcla_animado.glb'},
+  {id: 'soldado2_real', nombre: 'Soldado 2 · fotos mezcladas (imagen realista)', nota: 'La misma mezcla con el color de la imagen realista',
+   quieto: '../soldado2/soldado2_real.glb', animado: '../soldado2/soldado2_real_animado.glb'},
   {id: 'auris', nombre: 'Toyota Auris 2007', nota: 'Desde una foto de 3/4 y las medidas reales: carrocería de una pieza, faros, pilotos y cristales pegados',
    quieto: '../coche_auris/auris_e150.glb', animado: '../coche_auris/auris_e150.glb'},
   {id: 'auris_antes', nombre: 'Auris anterior', nota: 'El que había antes, sin foto',
@@ -119,6 +123,10 @@ const BLOB = {
   'soldado_foto_animado.glb': '/_blob/7bf641d5aca96ee39b62d09caa7f1b37',
   'soldado2.glb': '/_blob/becc66cb586a8792c24be4e84e182c00',
   'soldado2_animado.glb': '/_blob/cf7120975b1b3a9e6db93ec22e33194f',
+  'soldado2_mezcla.glb': '/_blob/f5d04e4a0f729cecfdfb149a6514277e',
+  'soldado2_mezcla_animado.glb': '/_blob/f20085d97f86fd2af8aa0524527feba2',
+  'soldado2_real.glb': '/_blob/eacf3f305309a0f767866b608a369560',
+  'soldado2_real_animado.glb': '/_blob/51e54bd122333b2918874e20c8efb15a',
   'auris_e150.glb': '/_blob/ef5c1784bfdf6dab378989268bbae3e5',
   'coche_auris.glb': '/_blob/53ffffc6efd3095ba74e32f7f86baca4',
   'tronco.glb': '/_blob/f2fd583a8185b67b069374ef3890bb6b',
@@ -174,8 +182,8 @@ const matPeana = new THREE.MeshStandardMaterial({color: 0x15130f, roughness: 0.9
 const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
-  {sel: 'soldado_foto', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'soldado2', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'soldado2_mezcla', modelo: null, mixer: null, peana: null, x: 0},
+  {sel: 'soldado2_real', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);

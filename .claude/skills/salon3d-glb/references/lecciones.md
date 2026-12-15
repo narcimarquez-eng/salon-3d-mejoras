@@ -1011,3 +1011,21 @@ Mira el script más parecido antes de empezar uno nuevo:
 - Resultado a la primera: siluetas 0,959 / 0,919 / 0,939, 63 k triángulos, 2,7 MB quieto y
   3,4 MB animado. La cara, los grabados y los filos dorados salen mucho más nítidos; la textura
   pesa más (atlas de 2287 x 940).
+- **Cortes en sierra (por qué)**: `color_map_views` da a cada triángulo UNA vista según su
+  normal. Donde la superficie gira, vecinos cogen vistas distintas: frontera en escalera de la
+  rejilla, islas sueltas (bultos que miran a otro lado) y franjas en costados casi verticales; y
+  las dos fotos nunca casan en la línea. `repaso-personaje/scripts/vistas_por_foto.cjs` pinta cada
+  triángulo del color de su vista (ver `soldado2/soldado2_por_que_cortes.jpg`).
+- **Arreglo: mezclar las vistas** (`scripts/mezclar_vistas.py`), sin tocar la app: xatlas
+  despliega la malla, cada texel se proyecta en todas las vistas y se mezcla con peso
+  `peso·max(0,n·d)^4·visible·lejos_del_contorno`. La visibilidad es un z-buffer de la propia malla
+  por vista (mínimo en 5×5 px y 1,5 cm de margen): el costado tapado por el brazo en el perfil no
+  coge el brazo. Los perfiles con brazo levantado llevan `sin_brazos` (en esas fotos el brazo no
+  cuelga: no lo pintan ni lo usan para tapar; brazos = piezas sueltas con el centro a > 0,2 m del
+  eje). La espada solo con su vista (se reconoce por sus UV viejas). Lo que ninguna vista ve (un
+  25 %: cantos del relieve, caras interiores de brazos y piernas) toma el color de la superficie
+  vista más cercana en 3D. 20 s por GLB; atlas de 2048 px: 3,6 MB quieto y 4,7 MB animado.
+- La imagen realista que manda el usuario (2576 x 644) es la misma hoja que la de 4096 (encaja al
+  escalar ×1,59): sirve de color alternativo con la misma forma y los mismos mapas.
+- Queda la línea recta de la barbilla: es la unión entre la pieza de la cabeza y el tronco
+  (geometría, no textura).

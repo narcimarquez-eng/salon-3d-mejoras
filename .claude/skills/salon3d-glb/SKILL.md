@@ -44,6 +44,8 @@ el GLB. Lo que más valora es que el modelo se parezca de verdad a lo que pidió
    **En personajes y criaturas, mira siempre los pies de cerca** (frente, lado y detrás) junto
    a los de la hoja antes de entregar: es donde el relieve de frente falla más (botas como
    bloques, sin punta). Cómo revisarlos y arreglarlos: skill `repaso-personaje`.
+   **Después, mezcla las vistas** con `scripts/mezclar_vistas.py` sobre el GLB quieto y el
+   animado: sin ese paso la piel sale con cortes en sierra donde cambia de vista.
 
 4. **Repite** hasta que se parezca. Dos o tres vueltas es lo normal. Si el usuario pidió
    "inténtalo varias veces", hazlo de verdad y enséñale la evolución.
@@ -268,5 +270,11 @@ humano cerrado con profundidad por partes, le busca la cara, le pone botas, un e
 - `scripts/png_a_jpg_glb.py` — pasa a JPEG las imágenes PNG opacas de un GLB.
 - `scripts/pintar_por_partes.py` — parte la malla según qué fotos ven cada triángulo sin nada
   delante, para que la proyección no repita ojos, patas o brazaletes (ejemplo: `tortuga_rino/`).
+- `scripts/mezclar_vistas.py` — **úsalo siempre al terminar un modelo hecho desde una hoja de
+  vistas** (personajes, criaturas): rehace la piel del GLB exportado (quieto y animado) en una
+  textura propia mezclando en cada punto las vistas que lo ven, con prueba de visibilidad. Quita
+  los cortes en sierra, las islas y las franjas de los costados que deja `color_map_views` (una
+  vista por triángulo). Configuración en JSON con las mismas vistas del script; ejemplo y
+  resultados en `soldado2/` (`vistas_mezcla.json`, `soldado2_mezcla_antes_despues.jpg`).
 - `scripts/atlas_vistas.py` — junta solo las vistas usadas en una textura pequeña (1024 px,
   ~120 KB) para modelos de juego. Ejemplo: `lobo_acorazado/`.

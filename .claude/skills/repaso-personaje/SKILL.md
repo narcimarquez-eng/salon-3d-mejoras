@@ -57,6 +57,7 @@ llanas qué ha mejorado, qué no y por qué.
    | Escalones en el contorno | ajustar los nodos del borde al contorno a 1 px (`AJ_*`) |
    | Brazo pintado en el costado | texturizar los costados del torso con los perfiles de brazos alzados (pose T) |
    | Pies como bloques cuadrados, sin punta, cantos en sierra | espinilla y pie aparte como relieve en el plano del **perfil** (Y-Z): ancho de cada fila sacado del frente y planta en superelipse entre talón y puntera (más afilada hacia la puntera), suela plana. Si el perfil muestra los dos pies, separar el cercano del lejano por la profundidad (cercano claro, lejano oscuro). Receta completa: `soldado/generar_relieve.py` (`pie_de`) y lecciones de salon3d-glb, apartado Soldado |
+   | Cortes en sierra, islas y franjas en la piel (donde cambia de vista) | `salon3d-glb/scripts/mezclar_vistas.py`: textura propia mezclando las vistas que ven cada punto, con visibilidad; los perfiles de brazo levantado con `sin_brazos` |
    | Pieza que se estira al animar | nombrarla para la regla de huesos correcta (Brazo, Carcaj, Arco…) |
 
 4. **Arregla 1–3 defectos**, no más: así se sabe qué cambio ha hecho qué.
