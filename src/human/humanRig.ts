@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createArmorAnimationClips } from './armorClips';
 
 // ============================================================================
 // AUTOMATIC HUMAN RIG
@@ -552,7 +553,8 @@ export function createSkeletonBones(rig: HumanRig): { root: THREE.Bone; bones: T
  */
 export function createHumanAnimationClips(
   rig: HumanRig,
-  weapon: string = 'none'
+  weapon: string = 'none',
+  conArmaduras: boolean = true
 ): THREE.AnimationClip[] {
   const boneHead = new Map(rig.bones.map((b) => [b.name, b]));
   const hipsPos = boneHead.get('Hips')!.head;
@@ -1244,6 +1246,8 @@ export function createHumanAnimationClips(
     death,
     tPose,
     aPose,
+    // + las 50 de Armaduras-glb (armadura_idle, armadura_spin_slash...), ver armorClips.ts
+    ...(conArmaduras ? createArmorAnimationClips(rig) : []),
   ];
 }
 

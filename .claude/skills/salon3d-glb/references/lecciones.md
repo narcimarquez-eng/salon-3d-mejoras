@@ -804,6 +804,25 @@ Mira el script más parecido antes de empezar uno nuevo:
   Se hace sobre el GLB animado de la app y luego se pasan las animaciones de armaduras. Ojo: si
   se vuelve a exportar desde la app, hay que repetirlo.
 
+### Las 50 animaciones de armaduras, dentro de la app
+
+- Desde diciembre, "Animar" humanoide de la app pone **61 clips**: los 11 suyos (Idle, Walk,
+  Attack...) y los 50 de Armaduras-glb con el prefijo `armadura_` (armadura_idle,
+  armadura_spin_slash, armadura_sword_sky_breaker, armadura_backflip...). Código:
+  `src/human/armorClips.ts` + datos `src/human/armorClips.json` (0,66 MB), enganchado al final
+  de `createHumanAnimationClips` (parámetro `conArmaduras`, por defecto sí).
+- Los datos salen de `scripts/armaduras_a_app.py` con un aldeano de la rama
+  `ccr-063f7737-0xseqy` de Armaduras-glb (`personajes/aldeanos/biker.glb`): el mismo cálculo
+  que `pasar_animaciones.py` (giro en el mundo respecto al reposo, menos el del padre). Como los
+  huesos de la app no giran en reposo, ese giro sirve para cualquier personaje; la cadera se
+  escala por el largo de pierna de cada uno. Comprobado contra `pasar_animaciones.py` sobre el
+  soldado 2: mismos giros (1-|q·q| < 1e-4) y cadera a 0,2 mm.
+- Ya no hace falta `pasar_animaciones.py` para un personaje nuevo, salvo para abrir los brazos
+  (`abrir=20`, personajes con capa u hombreras anchas). `mover_huesos.py` sigue haciendo falta
+  después de exportar. El GLB animado pesa ~1 MB más.
+- Si Armaduras-glb saca animaciones nuevas, volver a ejecutar `armaduras_a_app.py` con el GLB
+  más reciente (mirar todas las ramas con `git ls-remote`).
+
 ## Ciervo felino: cuadrúpedo desde hoja de 5 vistas + profundidad (`ciervo_felino/`)
 
 - **Método nuevo para cuadrúpedos con mapa de profundidad: volumen tallado** (`generar_forma.py`).

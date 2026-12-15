@@ -223,6 +223,13 @@ humano cerrado con profundidad por partes, le busca la cara, le pone botas, un e
   cuatro animaciones. Para meterlo en un juego, pásalo luego por "Optimizar GLB por zonas",
   que conserva huesos y animaciones.
 
+## Animaciones de personajes
+
+"Animar" humanoide (también `ANIMAR=humanoide` al exportar) pone 61 clips: los 11 de la app y
+las 50 de Armaduras-glb con el prefijo `armadura_` (espada, daga, lanza, hacha, voltereta,
+victoria, correr...). Detalles y cómo actualizarlas: `references/lecciones.md`, "Las 50
+animaciones de armaduras, dentro de la app".
+
 ## Otras tareas con GLB en la app
 
 - **Texturizar u optimizar un GLB importado** (también monstruos): panel "Optimizar GLB por
