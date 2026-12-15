@@ -41,6 +41,9 @@ el GLB. Lo que más valora es que el modelo se parezca de verdad a lo que pidió
    colocando la cámara en metros del script. Mira las capturas con atención: cada vuelta suele
    descubrir algo (piezas giradas al revés, colores lavados, texturas estiradas, escala).
    `references/lecciones.md` recoge los fallos que ya han pasado y cómo se arreglaron.
+   **En personajes y criaturas, mira siempre los pies de cerca** (frente, lado y detrás) junto
+   a los de la hoja antes de entregar: es donde el relieve de frente falla más (botas como
+   bloques, sin punta). Cómo revisarlos y arreglarlos: skill `repaso-personaje`.
 
 4. **Repite** hasta que se parezca. Dos o tres vueltas es lo normal. Si el usuario pidió
    "inténtalo varias veces", hazlo de verdad y enséñale la evolución.

@@ -30,11 +30,18 @@ llanas qué ha mejorado, qué no y por qué.
      rojo = sobra, azul = falta. Líneas azules finas dentro del cuerpo = grietas entre piezas.
      Por encima de 0,90 de frente y 0,80 de perfil es un buen resultado.
    - **Vistas de cerca**: `node scripts/vistas_cerca.cjs modelo.glb out.png "az,alt,zoom;..."`
-     (azimut y altura en grados, zoom 1 = cuerpo entero, 2,5 = pecho). Mira siempre pecho y
-     costados en 0, 45, 90 y 135 grados, y piernas y brazos.
-   - **Animación**: fotogramas de Walk, Attack y ElementalShot del GLB animado (ver lecciones
-     de salon3d-glb: `anim_frames.cjs` con `animar-humanoide-py`). Busca piezas que se separan,
-     se estiran o atraviesan.
+     (azimut en grados; alt = altura del punto mirado en **fracción** de la altura, 0 pies y
+     1 cabeza: con 5 o 10 sale la imagen vacía; zoom 1 = cuerpo entero, 2,5 = pecho). Mira
+     siempre pecho y costados en 0, 45, 90 y 135 grados, y piernas y brazos.
+   - **Pies, siempre** (el usuario se fija en ellos y el relieve de frente los estropea):
+     `"20,0.1,3.5;90,0.08,4;160,0.12,3.5"` y ponlos junto a los mismos pies recortados de la
+     hoja (frente, perfil y espalda). Busca botas como bloques cuadrados, puntera sin punta o
+     alta y recta, dientes de sierra en los cantos y un escalón donde empieza el pie.
+   - **Animación**: fotogramas de Walk, Attack y ElementalShot del GLB animado con
+     `node scripts/vistas_animacion.cjs animado.glb out.png "Walk:0.25;Walk:0.75;Attack:0.5"`
+     (los nombres van con mayúscula: en minúscula salen todos los fotogramas iguales). Busca
+     piezas que se separan, se estiran o atraviesan; también que pies y espinillas sigan a la
+     pierna.
 
 3. **Haz la lista de defectos** y ordénala por lo que se nota a 2 m de distancia. Recetas
    que ya han funcionado:
@@ -49,6 +56,7 @@ llanas qué ha mejorado, qué no y por qué.
    | Capa trasera que asoma por delante | mantenerla detrás de la delantera + 6 cm y dentro del perfil |
    | Escalones en el contorno | ajustar los nodos del borde al contorno a 1 px (`AJ_*`) |
    | Brazo pintado en el costado | texturizar los costados del torso con los perfiles de brazos alzados (pose T) |
+   | Pies como bloques cuadrados, sin punta, cantos en sierra | espinilla y pie aparte como relieve en el plano del **perfil** (Y-Z): ancho de cada fila sacado del frente y planta en superelipse entre talón y puntera (más afilada hacia la puntera), suela plana. Si el perfil muestra los dos pies, separar el cercano del lejano por la profundidad (cercano claro, lejano oscuro). Receta completa: `soldado/generar_relieve.py` (`pie_de`) y lecciones de salon3d-glb, apartado Soldado |
    | Pieza que se estira al animar | nombrarla para la regla de huesos correcta (Brazo, Carcaj, Arco…) |
 
 4. **Arregla 1–3 defectos**, no más: así se sabe qué cambio ha hecho qué.
@@ -81,6 +89,7 @@ llanas qué ha mejorado, qué no y por qué.
 - `scripts/comparar_silueta.py` — compara esas siluetas con la hoja: acierto, sobra, falta e imagen.
 - `scripts/vistas_cerca.cjs` — capturas de un GLB en los ángulos y zoom que se pidan.
 - `scripts/vistas_animacion.cjs` — fotografía un GLB animado en momentos de sus animaciones
-  (`"walk:0.25;kick:0.5"`), sin pasar por la app.
+  (`"Walk:0.25;Attack:0.5"`), sin pasar por la app.
+- Ejemplo de pies rehechos: `soldado/soldado_pies_antes_ahora.jpg`.
 - Ejemplo completo: `esqueleto_arquero/` (antes en `comparacion/`, generador en
   `generar_relieve.py`, imagen `esqueleto_arquero_repaso_antes_despues.jpg`).
