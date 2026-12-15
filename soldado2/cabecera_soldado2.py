@@ -321,6 +321,13 @@ def relieve(nombre, filas, mat, paso, ajustes, pie=False):
 
 
 
+def en_puno(v):
+    # gira la espada alrededor de su empuñadura (X_ESP, Y_MANO, Z_AGARRE) y la lleva al puño
+    d = [v[0] - X_ESP, v[1] - Y_MANO, v[2] - Z_AGARRE]
+    return [ESP_C1[0] + ESP_M[0][0] * d[0] + ESP_M[0][1] * d[1] + ESP_M[0][2] * d[2],
+            ESP_C1[1] + ESP_M[1][0] * d[0] + ESP_M[1][1] * d[1] + ESP_M[1][2] * d[2],
+            ESP_C1[2] + ESP_M[2][0] * d[0] + ESP_M[2][1] * d[1] + ESP_M[2][2] * d[2]]
+
 def relieve_espada(nombre, filas, mat, paso):
     # Igual que relieve(), pero en el plano Y-Z de la espada: los valores son el grueso en X
     idx = {}
@@ -331,8 +338,8 @@ def relieve_espada(nombre, filas, mat, paso):
         for k in range(n):
             c = f[1] + k * paso
             idx[r * 10000 + c] = len(verts)
-            verts.append([X_ESP + f[3 + k] * 0.001, y_esp(c), z_esp(r)])
-            verts.append([X_ESP + f[3 + n + k] * 0.001, y_esp(c), z_esp(r)])
+            verts.append(en_puno([X_ESP + f[3 + k] * 0.001, y_esp(c), z_esp(r)]))
+            verts.append(en_puno([X_ESP + f[3 + n + k] * 0.001, y_esp(c), z_esp(r)]))
     caras = []
     for f in filas:
         r = f[0]
@@ -357,6 +364,116 @@ def relieve_espada(nombre, filas, mat, paso):
                 caras.append((t[0], t[1], t[2]))
                 caras.append((t[2] + 1, t[1] + 1, t[0] + 1))
     return malla(nombre, verts, caras, mat)
+
+# --- Manos rehechas (diciembre) -------------------------------------------------------------
+# Derecha: puño cerrado de verdad sobre una empuñadura atravesada (los nudillos en línea con la
+# empuñadura, que va de lado a lado del puño), en la misma postura que las espadas de
+# Armaduras-glb: en la muñeca, la hoja hacia +Z local, el plano de la hoja hacia el codo y la
+# empuñadura 7,8 cm por debajo de la muñeca. Los ejes salen de
+# .claude/skills/salon3d-glb/scripts/pasar_animaciones.py con IGUALAR=1 (giro de la muñeca de la
+# armadura en reposo, llevado a la dirección del antebrazo de este personaje): así, con las
+# animaciones "armadura_*" la espada se mueve igual que en las armaduras.
+# Ejes locales de la mano: X = lado de la palma, Y = hacia el codo, Z = hacia la hoja.
+MD_W = [-0.389, -0.066, 0.90]
+MD_EX = [0.9181, 0.0236, -0.3957]
+MD_EY = [0.3915, 0.1021, 0.9145]
+MD_EZ = [0.0620, -0.9945, 0.0845]
+# La espada del relieve (vertical, plano Y-Z) se gira con ESP_M alrededor de su empuñadura y se
+# lleva al puño. La foto se le pone antes de girarla (ver soldado2/vistas_mezcla.json, "deshacer").
+ESP_M = [[0.3915, 0.9181, -0.0620], [0.1021, 0.0236, 0.9945], [0.9145, -0.3957, -0.0845]]
+ESP_C1 = [-0.3874, -0.0731, 0.8148]
+# Izquierda: mano abierta y algo cerrada, como en el dibujo, siguiendo el antebrazo. Ejes: X =
+# palma (hacia el cuerpo), Y = hacia el codo, Z = hacia atrás (el pulgar va delante, en -Z).
+MI_W = [0.385, -0.06, 0.89]
+MI_EX = [-0.8806, -0.0085, -0.4738]
+MI_EY = [-0.4738, 0.0158, 0.8805]
+MI_EZ = [0.0, 0.9998, -0.018]
+
+def en_mano(o, ex, ey, ez, l):
+    return [o[0] + l[0] * ex[0] + l[1] * ey[0] + l[2] * ez[0],
+            o[1] + l[0] * ex[1] + l[1] * ey[1] + l[2] * ez[1],
+            o[2] + l[0] * ex[2] + l[1] * ey[2] + l[2] * ez[2]]
+
+def spow(x, e):
+    r = math.pow(abs(x), e)
+    if x < 0:
+        r = -r
+    return r
+
+def bloque(nombre, centro, ex, ey, ez, semi, mat, e=0.5, nu=14, nv=10):
+    # Bloque redondeado (superelipsoide) con sus ejes: dorso de la mano
+    verts = []
+    caras = []
+    for i in range(nv + 1):
+        u = -math.pi / 2 + math.pi * i / nv
+        for j in range(nu):
+            v = -math.pi + 2 * math.pi * j / nu
+            a = spow(math.cos(u), e) * spow(math.cos(v), e)
+            b = spow(math.cos(u), e) * spow(math.sin(v), e)
+            c = spow(math.sin(u), e)
+            verts.append(en_mano(centro, ex, ey, ez, [a * semi[0], b * semi[1], c * semi[2]]))
+    for i in range(nv):
+        for j in range(nu):
+            j2 = (j + 1) % nu
+            caras.append((i * nu + j, i * nu + j2, (i + 1) * nu + j2, (i + 1) * nu + j))
+    return malla(nombre, verts, caras, mat)
+
+def dedo_arco(nombre, w, ex, ey, ez, z, cx, cy, rr, rad, mat):
+    # Dedo que rodea la empuñadura (centro cx, cy en el plano X-Y de la mano)
+    pts = [en_mano(w, ex, ey, ez, [-0.006, -0.084, z])]
+    for g in [205, 240, 275, 310, 345, 380, 410]:
+        a = math.radians(g)
+        pts.append(en_mano(w, ex, ey, ez, [cx + rr * math.cos(a), cy + rr * math.sin(a), z]))
+    radios = [rad * 1.05, rad, rad, rad * 0.98, rad * 0.95, rad * 0.9, rad * 0.75, rad * 0.45]
+    tubo(nombre, pts, radios, mat, n=10)
+
+def mano_cerrada(pref, w, ex, ey, ez, mat):
+    tubo(pref + "_Munequera", [en_mano(w, ex, ey, ez, [0, 0.03, 0]), en_mano(w, ex, ey, ez, [0, 0.0, 0]),
+                               en_mano(w, ex, ey, ez, [-0.002, -0.022, 0])], [0.04, 0.043, 0.039], mat, n=14)
+    bloque(pref + "_Dorso", en_mano(w, ex, ey, ez, [-0.004, -0.05, 0.002]), ex, ey, ez,
+           [0.021, 0.048, 0.047], mat)
+    dedos = [[0.031, 0.031, 0.0115], [0.010, 0.032, 0.012], [-0.011, 0.031, 0.0115], [-0.030, 0.027, 0.0098]]
+    for i in range(4):
+        d = dedos[i]
+        dedo_arco(pref + "_Dedo_" + str(i), w, ex, ey, ez, d[0], 0.036, -0.079, d[1], d[2], mat)
+    pts = []
+    for l in [[0.012, -0.03, 0.036], [0.035, -0.048, 0.05], [0.056, -0.066, 0.046], [0.066, -0.082, 0.03]]:
+        pts.append(en_mano(w, ex, ey, ez, l))
+    tubo(pref + "_Pulgar", pts, [0.014, 0.0125, 0.011, 0.007], mat, n=10)
+
+def dedo_recto(nombre, w, ex, ey, ez, base, largos, curvas, rad, mat):
+    # Dedo de tres falanges que se curva hacia la palma (+X) en cada nudillo
+    p = list(base)
+    ang = 0.0
+    pts = [en_mano(w, ex, ey, ez, p)]
+    radios = [rad * 1.05]
+    for k in range(3):
+        ang = ang + math.radians(curvas[k])
+        d = [math.sin(ang), -math.cos(ang), 0.0]
+        for paso in [0.5, 1.0]:
+            q = [p[0] + d[0] * largos[k] * paso, p[1] + d[1] * largos[k] * paso, p[2]]
+            pts.append(en_mano(w, ex, ey, ez, q))
+            fin = 0.0
+            if paso == 1.0:
+                fin = 0.05
+            radios.append(rad * (1.0 - 0.1 * k - fin))
+        p = [p[0] + d[0] * largos[k], p[1] + d[1] * largos[k], p[2]]
+    radios[-1] = rad * 0.5
+    tubo(nombre, pts, radios, mat, n=10)
+
+def mano_abierta(pref, w, ex, ey, ez, mat):
+    tubo(pref + "_Munequera", [en_mano(w, ex, ey, ez, [0, 0.03, 0]), en_mano(w, ex, ey, ez, [0, 0.0, 0]),
+                               en_mano(w, ex, ey, ez, [-0.002, -0.022, 0])], [0.04, 0.043, 0.039], mat, n=14)
+    bloque(pref + "_Dorso", en_mano(w, ex, ey, ez, [-0.003, -0.05, 0.0]), ex, ey, ez, [0.019, 0.05, 0.046], mat)
+    dedos = [[-0.031, 0.95, 0.0112], [-0.010, 1.0, 0.0118], [0.011, 0.95, 0.0112], [0.030, 0.78, 0.0098]]
+    for i in range(4):
+        d = dedos[i]
+        dedo_recto(pref + "_Dedo_" + str(i), w, ex, ey, ez, [-0.002, -0.092, d[0]],
+                   [0.045 * d[1], 0.030 * d[1], 0.024 * d[1]], [22, 38, 28], d[2], mat)
+    pts = []
+    for l in [[0.012, -0.025, -0.034], [0.03, -0.05, -0.05], [0.048, -0.072, -0.052], [0.06, -0.09, -0.045]]:
+        pts.append(en_mano(w, ex, ey, ez, l))
+    tubo(pref + "_Pulgar", pts, [0.015, 0.013, 0.011, 0.007], mat, n=10)
 
 def puno(pref, centro, eje, palma, mat, r_mango=0.013, k=0.62):
     # Puño cerrado alrededor de un mango: palma hacia el cuerpo, cuatro dedos que lo rodean y el

@@ -1071,6 +1071,34 @@ Mira el script más parecido antes de empezar uno nuevo:
   a 0 (oreja); el ojo cae hacia -0,11. Si se quita el perfil de toda la mejilla, en la imagen
   realista sale una banda oscura (el frente tiene los lados de la cara en sombra): por eso solo
   la franja de los ojos. Ejemplo: `soldado2/soldado2_cara_ojos.jpg`.
+- **Manos rehechas y espada como en Armaduras-glb** (`soldado2/soldado2_manos_espada.jpg`): las
+  manos del relieve eran planas (la izquierda, un recorte de la hoja; la derecha, un puño que
+  agarraba la espada colgando). Ahora son piezas 3D del script (`cabecera_soldado2.py`:
+  `mano_cerrada` con muñequera, dorso, cuatro dedos en arco alrededor de la empuñadura y pulgar;
+  `mano_abierta` con tres falanges por dedo) y la mano plana se corta de la hoja
+  (`generar_relieve.py`, `cuerpo[556:665, 560:640] = False`). El motor no entiende listas por
+  comprensión ni `**`: hay que escribir los bucles y usar `math.pow`.
+- **Cómo comparar con la armadura de verdad**: `PIEZAS=piezas/weapon/1.glb node
+  vistas_animacion.cjs biker.glb salida.png "idle:0.5;normal_slash:0.3" 70` cuelga la espada de su
+  hueso (`Wrist_R`; hoja hacia +Z local, guarda en X, plano hacia el codo, empuñadura en
+  (0,04; -0,07; 0)). Ojo: el `ref.glb` viejo era el soldado, no la armadura; mirar siempre la
+  referencia real. En reposo la espada de la armadura apunta al frente; en `normal_slash`, arriba.
+- **Llevar la espada igual**: `IGUALAR=1 PREFIJO=armadura_ pasar_animaciones.py personaje.glb
+  biker.glb salida.glb 1` imprime el giro de reposo de lo que lleva cada mano. Con él se sacan los
+  ejes de la mano (`MD_EX/EY/EZ`) y el giro de la espada (`ESP_M`, alrededor de la empuñadura
+  `C0 -> ESP_C1`) en el script. Hay que mover antes los huesos con `mover_huesos.py` (también
+  `RightHand`/`LeftHand` a la muñeca), porque el giro depende del codo: con el codo viejo salía 5°
+  distinto. Orden: exportar quieto, exportar animado, `mover_huesos`, `IGUALAR`, mezclar.
+- **Espada girada y mezcla de vistas**: la app proyecta por posición, así que la espada girada
+  sale con la vista equivocada y sus UV viejas ya no la delatan (solo 971 de 8318 triángulos).
+  `mezclar_vistas.py` con `"deshacer"` reconoce ahora la espada por piezas: devuelve cada pieza a
+  su sitio de la hoja y es espada si el 90 % cae en la silueta de la vista de la espada y a menos
+  de 3 cm de su plano (`"grosor"`). Sin esto la hoja salía marrón (color del guante más cercano).
+- **Datos sobrantes**: con `conservar=1` y PREFIJO, las animaciones viejas se quitan de la lista
+  pero no del buffer (+0,8 MB). `scripts/compactar_glb.py entrada.glb salida.glb` los quita y
+  conserva `EXT_materials_bump` (`gltf-transform prune` lo pierde).
+- La caja que centra el esqueleto del "Animar" (`animateQuadruped.ts`) se mide ahora sin las
+  armas: la espada hacia delante movía el centro y el esqueleto quedaba 30 cm detrás del cuerpo.
 
 ## Soldado: versión principal
 

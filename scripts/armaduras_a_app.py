@@ -80,8 +80,24 @@ def main():
             tr = np.stack([np.interp(T, tt, vv[:, d]) for d in range(3)], -1)
             clip['cadera'] = [round(float(x), 4) for x in ((tr - rest_t[jp]) / pierna).reshape(-1)]
         clips.append(clip)
+    # posiciones de hombros, codos y muñecas en reposo: la app gira cada tramo del brazo del
+    # personaje hasta que apunte como el de la armadura (armorClips.ts)
+    def pos_mundo(i):
+        p = np.zeros(3)
+        q = np.array([0, 0, 0, 1.0])
+        cadena = []
+        while i is not None:
+            cadena.append(i)
+            i = padre_a.get(i)
+        for j in reversed(cadena):
+            t = np.array(an[j].get('translation', [0, 0, 0.0]))
+            u, w = q[:3], q[3]
+            p = p + t + 2 * np.cross(u, np.cross(u, t) + w * t)
+            q = qmul(q, rest_q[j])
+        return [round(float(x), 5) for x in p]
+    reposo = {n: pos_mundo(nombre[n]) for n in ('Shoulder_R', 'Elbow_R', 'Wrist_R', 'Shoulder_L', 'Elbow_L', 'Wrist_L')}
     with open(sal, 'w') as f:
-        json.dump({'origen': os.path.basename(ent), 'clips': clips}, f, separators=(',', ':'))
+        json.dump({'origen': os.path.basename(ent), 'reposo': reposo, 'clips': clips}, f, separators=(',', ':'))
     print(len(clips), 'animaciones,', round(os.path.getsize(sal) / 1e6, 2), 'MB')
 
 

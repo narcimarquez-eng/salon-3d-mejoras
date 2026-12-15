@@ -29,6 +29,8 @@ config.json (coordenadas de la hoja, igual que `vista()` de los scripts):
   "tam": 2048, "P": 4, "tolerancia": 0.015, "calidad": 85,
   "brazos": {"x_min": 0.2},               # piezas con el centro a más de 0,2 m del eje = brazos
   "rug_min": 90, "rug_k": 0.65,           # rugosidad = rug_min + rug_k * gris
+  "deshacer": {"M": [[..]], "C0": [..], "C1": [..]},   # espada girada en el script (opcional):
+                                          # v = C1 + M (v0 - C0); su foto se toma en v0
   "vistas": [ {"nombre": "frente", "eje": "y", "lado": -1, "h0": .., "h1": .., "w0": .., "w1": ..,
                "c0": .., "c1": .., "r0": .., "r1": .., "peso": 1.3, "fila_min": 0, "espada": false,
                "sin_brazos": false, "fuera": [[0.15, 9, 180, 240]],
@@ -149,6 +151,30 @@ def main():
     if ue:
         uc = uv_old[caras].mean(1)[:, 0]
         espada_tri = (uc >= ue[0]) & (uc <= ue[1])
+    if cfg.get('deshacer'):
+        # espada girada: la app la pinta con la vista equivocada (proyecta por la posición) y sus UV
+        # viejas ya no la delatan. Es espada cada pieza suelta que, devuelta a su sitio de la hoja,
+        # cae casi entera dentro de la silueta de la vista de la espada y en su plano
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        dz = cfg['deshacer']
+        Mx = np.array(dz['M']); C0 = np.array(dz['C0']); C1 = np.array(dz['C1'])
+        cg = pos_all[caras].mean(1)                         # glTF -> coordenadas del script
+        U = C0 + (np.stack([cg[:, 0], -cg[:, 2], cg[:, 1]], 1) - C1) @ Mx
+        ve = [v for v in cfg['vistas'] if v.get('espada')][0]
+        ex_ = 1 if ve['eje'] == 'x' else 0
+        cs = ve['c0'] + (U[:, ex_] - ve['h0']) / (ve['h1'] - ve['h0']) * (ve['c1'] - ve['c0'])
+        rs = ve['r0'] + (U[:, 2] - ve['w0']) / (ve['w1'] - ve['w0']) * (ve['r1'] - ve['r0'])
+        ok = (cs >= ve['c0']) & (cs < ve['c1']) & (rs >= ve['r0']) & (rs < ve['r1'])
+        ci = np.clip(np.round(cs).astype(int), 0, W - 1); ri = np.clip(np.round(rs).astype(int), 0, H - 1)
+        ok &= mask[ri, ci] & (np.abs(U[:, 1 - ex_] - C0[1 - ex_]) < dz.get('grosor', 0.03))
+        nv = len(pos_all)
+        e = np.concatenate([caras[:, [0, 1]], caras[:, [1, 2]], caras[:, [2, 0]]])
+        nc, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(nv, nv)),
+                                       directed=False)
+        lt = lab[caras[:, 0]]
+        frac = np.bincount(lt, ok.astype(float), nc) / np.maximum(np.bincount(lt, None, nc), 1)
+        espada_tri = frac[lt] >= 0.9
     print('triángulos de espada', int(espada_tri.sum()))
     # brazos: piezas sueltas (componentes conexas) con el centro lejos del eje (|x| > x_min). Las
     # vistas con "sin_brazos" (perfiles con el brazo levantado) no los pintan ni los usan para tapar
@@ -211,11 +237,19 @@ def main():
     dbg = []; difs = {}
     for v in cfg['vistas']:
         eje, lado = v['eje'], v['lado']
-        h = P3[:, 0] if eje == 'y' else P3[:, 1]
+        Pv, Nv = P3, N3
+        if v.get('espada') and cfg.get('deshacer'):
+            # la espada se giró en el script alrededor de su empuñadura (C0 -> C1, matriz M):
+            # su foto se toma en la postura sin girar
+            dz = cfg['deshacer']
+            Mx = np.array(dz['M']); C0 = np.array(dz['C0']); C1 = np.array(dz['C1'])
+            Pv = np.where(es_esp[:, None], C0 + (P3 - C1) @ Mx, P3)
+            Nv = np.where(es_esp[:, None], N3 @ Mx, N3)
+        h = Pv[:, 0] if eje == 'y' else Pv[:, 1]
         cs = v['c0'] + (h - v['h0']) / (v['h1'] - v['h0']) * (v['c1'] - v['c0'])
-        rs = v['r0'] + (P3[:, 2] - v['w0']) / (v['w1'] - v['w0']) * (v['r1'] - v['r0'])
+        rs = v['r0'] + (Pv[:, 2] - v['w0']) / (v['w1'] - v['w0']) * (v['r1'] - v['r0'])
         dvec = np.zeros(3); dvec[1 if eje == 'y' else 0] = lado if lado else 1
-        nd = N3 @ dvec
+        nd = Nv @ dvec
         nd = np.abs(nd) if lado == 0 else np.maximum(nd, 0)
         ci = np.clip(np.round(cs).astype(int), 0, W - 1); ri = np.clip(np.round(rs).astype(int), 0, H - 1)
         dentro_v = (cs >= v['c0']) & (cs < v['c1']) & (rs >= max(v['r0'], v.get('fila_min', 0))) & (rs < v['r1'])

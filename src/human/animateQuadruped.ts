@@ -115,9 +115,11 @@ function collectParts(root: THREE.Object3D, facing: number): { parts: Part[]; bo
   parts.length = 0;
   parts.push(...merged);
 
-  // 2. Pies en el suelo y centrado en X/Z
+  // 2. Pies en el suelo y centrado en X/Z, medidos sin las armas: una espada que apunta hacia
+  // delante movía el centro y el esqueleto quedaba 30 cm detrás del cuerpo
   const box = new THREE.Box3();
-  for (const p of parts) {
+  const cuerpo = parts.filter((p) => !p.prop);
+  for (const p of cuerpo.length ? cuerpo : parts) {
     p.geo.computeBoundingBox();
     box.union(p.geo.boundingBox!);
   }

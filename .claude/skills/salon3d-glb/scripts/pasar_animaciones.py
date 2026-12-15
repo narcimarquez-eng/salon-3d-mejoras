@@ -8,6 +8,11 @@ Neck, Head, Left/RightShoulder, Arm, ForeArm, Hand, UpLeg, Leg, Foot), con los h
 en reposo. pieza_armadura.glb: cualquier pieza del repositorio Armaduras-glb (todas llevan las
 mismas 14 animaciones sobre Pelvis, Torso, Neck, Head, Shoulder, Elbow, Wrist, Hip, Knee y
 Ankle). conservar=1 deja también las animaciones que ya tenía el personaje.
+IGUALAR=1 (variable de entorno): en vez de "abrir", cada tramo del brazo (brazo y antebrazo)
+se gira en su pose de reposo hasta apuntar como el de la armadura: así los brazos y lo que
+lleve la mano (la espada de las armaduras va en la muñeca, hoja hacia +Z local) se mueven
+igual que en Armaduras-glb. PREFIJO=armadura_ pone ese prefijo a los nombres y, con
+conservar=1, quita antes las animaciones del personaje que ya lo llevaban.
 abrir: grados que se separan los brazos del cuerpo (hacia fuera, de lado) en todas las
 animaciones; para un personaje más ancho de hombros que el de las armaduras (capa, hombreras),
 cuyos brazos si no se meten en el tronco. sin_abrir: animaciones que se dejan como vienen.
@@ -76,6 +81,40 @@ def qinv(q):
     return q * np.array([-1, -1, -1, 1.0])
 
 
+def q_entre(a, b):
+    # giro mínimo que lleva la dirección a a la b
+    a = np.asarray(a, float) / np.linalg.norm(a)
+    b = np.asarray(b, float) / np.linalg.norm(b)
+    c = np.cross(a, b)
+    w = 1.0 + float(np.dot(a, b))
+    if w < 1e-8:
+        c = np.cross(a, [1.0, 0, 0]) if abs(a[0]) < 0.9 else np.cross(a, [0, 1.0, 0])
+        w = 0.0
+    q = np.array([c[0], c[1], c[2], w])
+    return q / np.linalg.norm(q)
+
+
+def mundo_reposo(nodes, padre, i):
+    # posición y giro en el mundo de un nodo en reposo
+    p = np.zeros(3)
+    q = np.array([0, 0, 0, 1.0])
+    cadena = []
+    while i is not None:
+        cadena.append(i)
+        i = padre.get(i)
+    for j in reversed(cadena):
+        t = np.array(nodes[j].get('translation', [0, 0, 0.0]))
+        p = p + rotar(q, t)
+        q = qmul(q, np.array(nodes[j].get('rotation', [0, 0, 0, 1.0])))
+    return p, q
+
+
+def rotar(q, v):
+    u = np.asarray(q[:3]); w = q[3]
+    v = np.asarray(v, float)
+    return v + 2 * np.cross(u, np.cross(u, v) + w * v)
+
+
 def slerp_tabla(t, tt, qs):
     # interpola cuaterniones de una tabla (tt, qs) en los tiempos t
     out = np.zeros((len(t), 4))
@@ -131,6 +170,23 @@ def main():
     k_pelvis = pierna_g / pierna_a
     print('escala de la pelvis %.3f' % k_pelvis)
 
+    import os
+    igualar = os.environ.get('IGUALAR') == '1'
+    prefijo = os.environ.get('PREFIJO', '')
+    correccion = {}
+    if igualar:
+        for lado, L in (('Right', 'R'), ('Left', 'L')):
+            pg = {h: mundo_reposo(gn, padre_g, nombre_g[lado + h])[0] for h in ('Arm', 'ForeArm', 'Hand')}
+            pa = {h: mundo_reposo(an, padre_a, nombre_a[h + '_' + L])[0] for h in ('Shoulder', 'Elbow', 'Wrist')}
+            ca = q_entre(pg['ForeArm'] - pg['Arm'], pa['Elbow'] - pa['Shoulder'])
+            cf = q_entre(pg['Hand'] - pg['ForeArm'], pa['Wrist'] - pa['Elbow'])
+            correccion[nombre_g[lado + 'Arm']] = ca
+            correccion[nombre_g[lado + 'ForeArm']] = cf
+            correccion[nombre_g[lado + 'Hand']] = cf
+            # giro en reposo que debe tener lo que se lleva en la mano para que se mueva como en
+            # la armadura: T = cf⁻¹ · giro de la muñeca de la armadura en reposo
+            T = qmul(qinv(cf), mundo_reposo(an, padre_a, nombre_a['Wrist_' + L])[1])
+            print('mano %s: giro en reposo de lo que lleva (x,y,z,w) %s' % (lado, np.round(T, 4).tolist()))
     nuevas = []
     for anim in A['animations']:
         canales = {}
@@ -174,6 +230,8 @@ def main():
                     # el brazo entero se abre en su pose de reposo (giro sobre el eje Z, hacia fuera)
                     a = np.radians(abrir) * lado / 2
                     W[h] = qmul(W[h], np.tile([0, 0, np.sin(a), np.cos(a)], (nT, 1)))
+                if h in correccion:
+                    W[h] = qmul(W[h], np.tile(correccion[h], (nT, 1)))
             else:
                 W[h] = None   # sin pareja: sigue a su padre
         sal_canales = []
@@ -201,11 +259,13 @@ def main():
             tr = np.stack([np.interp(T, tt, vv[:, d]) for d in range(3)], -1)
             base = np.array(gn[nombre_g['Hips']].get('translation', [0, 0, 0]))
             sal_canales.append((nombre_g['Hips'], 'translation', base + (tr - rest_t[jp]) * k_pelvis))
-        nuevas.append((anim['name'], T, sal_canales))
+        nuevas.append((prefijo + anim['name'], T, sal_canales))
 
     # escribir: los datos nuevos se añaden al final del buffer
     if not conservar:
         G['animations'] = []
+    elif prefijo:
+        G['animations'] = [a for a in G.get('animations', []) if not a['name'].startswith(prefijo)]
     G.setdefault('animations', [])
 
     def añadir(arr, tipo):

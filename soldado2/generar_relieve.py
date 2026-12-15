@@ -42,6 +42,9 @@ completa = cuerpo.copy()
 # la mano derecha (izquierda de la foto) va aparte: puño cerrado sobre la espada
 MANO_F = 548
 cuerpo[MANO_F:665, :262] = False
+# La mano izquierda (abierta) también se hace aparte, en 3D (mano_abierta): fuera del relieve
+MANO_I = 556
+cuerpo[MANO_I:665, 560:640] = False
 cuerpo = ndi.binary_opening(cuerpo)
 
 def perfil_ext(r):
