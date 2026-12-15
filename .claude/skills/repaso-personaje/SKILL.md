@@ -88,6 +88,10 @@ llanas qué ha mejorado, qué no y por qué.
 - `scripts/siluetas.cjs` — siluetas ortográficas de un GLB (frente, perfil derecho, espalda).
 - `scripts/comparar_silueta.py` — compara esas siluetas con la hoja: acierto, sobra, falta e imagen.
 - `scripts/vistas_cerca.cjs` — capturas de un GLB en los ángulos y zoom que se pidan.
+- `scripts/vistas_por_foto.cjs` — las mismas capturas, pero cada triángulo pintado del color de la
+  vista de la hoja de la que saca su piel (`"u0,u1,..." ancho_atlas`: cortes del atlas). Enseña
+  dónde cambia de foto la piel: los cortes en sierra, las islas sueltas y las franjas de los
+  costados. Ejemplo: `soldado2/soldado2_por_que_cortes.jpg`.
 - `scripts/vistas_animacion.cjs` — fotografía un GLB animado en momentos de sus animaciones
   (`"Walk:0.25;Attack:0.5"`), sin pasar por la app.
 - Ejemplo de pies rehechos: `soldado/soldado_pies_antes_ahora.jpg`.
