@@ -1044,6 +1044,14 @@ Mira el script más parecido antes de empezar uno nuevo:
   dibujo de perfil la hombrera no llega tan arriba). `mezclar_vistas.py` admite ahora en cada
   vista `"fuera": [[|X| mín, |X| máx, fila mín, fila máx]]`; en los perfiles del soldado 2,
   `[[0.15, 9, 180, 240]]`. Ejemplo: `soldado2/soldado2_barbilla_brazos.jpg`.
+- **Dos ojos y dos cejas en cada lado** (mezcla de vistas): el perfil dibuja su ojo, su ceja y su
+  boca unos centímetros detrás de donde el frente pone los suyos, y en la mejilla se mezclaban los
+  dos. Arreglo: en los perfiles, `"fuera_y": [[-0.08, 104, 180, 0.04, 12]]` (no pintan por
+  delante de Y = -0,08 m, con entrada gradual de 4 cm hacia atrás y 12 filas arriba y abajo),
+  solo en la franja de ojos y cejas. Medido en la hoja: la piel del perfil va de Y -0,13 (nariz)
+  a 0 (oreja); el ojo cae hacia -0,11. Si se quita el perfil de toda la mejilla, en la imagen
+  realista sale una banda oscura (el frente tiene los lados de la cara en sombra): por eso solo
+  la franja de los ojos. Ejemplo: `soldado2/soldado2_cara_ojos.jpg`.
 
 ## Soldado: versión principal
 

@@ -31,7 +31,8 @@ config.json (coordenadas de la hoja, igual que `vista()` de los scripts):
   "rug_min": 90, "rug_k": 0.65,           # rugosidad = rug_min + rug_k * gris
   "vistas": [ {"nombre": "frente", "eje": "y", "lado": -1, "h0": .., "h1": .., "w0": .., "w1": ..,
                "c0": .., "c1": .., "r0": .., "r1": .., "peso": 1.3, "fila_min": 0, "espada": false,
-               "sin_brazos": false, "fuera": [[0.15, 9, 180, 240]]}, ...]
+               "sin_brazos": false, "fuera": [[0.15, 9, 180, 240]],
+               "fuera_y": [[-0.08, 104, 180, 0.04, 12]]}, ...]
 }
 h = X (eje "y") o Y (eje "x"); w = Z. La columna de la hoja es c0 + (h-h0)/(h1-h0)*(c1-c0) y la
 fila r0 + (w-w0)/(w1-w0)*(r1-r0). Las vistas con "espada": true solo pintan los triángulos que la
@@ -223,6 +224,21 @@ def main():
         # esta vista); p. ej. picos de hombrera junto al cuello que en el perfil caen sobre la cara
         for xa, xb, fa, fb in v.get('fuera', []):
             dentro_v &= ~((np.abs(P3[:, 0]) >= xa) & (np.abs(P3[:, 0]) <= xb) & (rs >= fa) & (rs <= fb))
+        # "fuera_y": [Y máx, fila mín, fila máx]: no pinta lo que está por delante de Y (Y < Y máx;
+        # el personaje mira a -Y). En los perfiles, la cara: su ojo, ceja y boca caen en la mejilla,
+        # detrás de los del frente, y salían dos ojos y dos cejas en cada lado
+        # Un 4.º valor (banda, m) hace la entrada gradual: de nada en Y máx a todo en Y máx + banda;
+        # un 5.º (filas) la difumina también arriba y abajo, para que no quede un escalón
+        suave = np.ones(len(tt))
+        for fy in v.get('fuera_y', []):
+            ya, fa, fb = fy[:3]; banda = fy[3] if len(fy) > 3 else 0; bf = fy[4] if len(fy) > 4 else 0
+            if banda <= 0 and bf <= 0:
+                dentro_v &= ~((P3[:, 1] < ya) & (rs >= fa) & (rs <= fb))
+                continue
+            fuera_h = np.clip((P3[:, 1] - ya) / banda, 0, 1) if banda > 0 else (P3[:, 1] >= ya).astype(float)
+            dentro_f = np.minimum(rs - fa, fb - rs)
+            dentro_f = np.clip(dentro_f / bf, 0, 1) if bf > 0 else (dentro_f >= 0).astype(float)
+            suave = np.minimum(suave, 1 - (1 - fuera_h) * dentro_f)
         propio = es_esp if v.get('espada') else ~es_esp
         if v.get('sin_brazos'):
             propio = propio & ~es_brazo
@@ -243,7 +259,7 @@ def main():
         else:
             vis = np.ones(len(tt), bool)
         borde = np.clip((dist_borde[ri, ci] - 2.0) / 6.0, 0.05, 1.0)
-        w = v.get('peso', 1.0) * nd ** P * borde * (dentro_v & propio & vis)
+        w = v.get('peso', 1.0) * nd ** P * borde * suave * (dentro_v & propio & vis)
         s = muestrear(cs, rs)
         if os.environ.get('DEPURAR'):
             dbg.append((v['nombre'], dentro_v, propio, vis, nd))
