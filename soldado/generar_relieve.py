@@ -104,7 +104,9 @@ R = 14.0
 MIN_T = 0.035
 radio_loc = ndi.maximum_filter(dist, size=9)
 FINO = 9.0
-BOTAS = 578      # fila donde empiezan los escarpes
+BOTAS = 9999     # los escarpes van aparte (pies con la forma del perfil)
+CORTE_PIE = 512  # el tronco llega hasta aquí (bajo la rodilla); espinilla y pie van aparte
+FILA_PIE = 503
 
 def nodo(r, c, borde):
     yf, yb = YF[r, c], YB[r, c]
@@ -202,8 +204,82 @@ tronco = cuerpo & ~(brazo & (cols >= CORTE_I + 8)) & ~(brazo_d & (cols <= CORTE_
 # brazo levantado la cabeza no está en el mismo sitio y salían manchas de piel en el pelo
 FILA_CUELLO = 140
 cabeza = tronco & (rows <= FILA_CUELLO + 2)
-tronco = tronco & (rows >= FILA_CUELLO - 1)
+tronco = tronco & (rows >= FILA_CUELLO - 1) & (rows <= CORTE_PIE)
 cu = rejilla(tronco, nodo, completa=completa, limite=EXT)
+
+# --- Pies: relieve en el plano Y-Z sacado del perfil derecho; el valor es X (ancho del frente) ---
+CYD = 896.5
+CYI = 636.5
+PI0, PI1 = 566, 711
+# En el perfil se ven los dos pies: el cercano es claro en la profundidad (~170) y el lejano
+# oscuro (~90). Cada pierna sale de su perfil: la derecha del perfil derecho y la izquierda del
+# izquierdo, volteado a las columnas del derecho.
+def cercana(c0, c1):
+    m = np.zeros_like(mask); m[:, c0:c1] = mask[:, c0:c1] & (dep0[:, c0:c1] > 125)
+    m = ndi.binary_opening(m, iterations=1)
+    lab, n = ndi.label(m); m = lab == np.bincount(lab[lab > 0]).argmax()
+    return ndi.binary_fill_holes(m)
+perf_d = cercana(P0, P1)
+perf_i0 = cercana(PI0, PI1)
+perf_i = np.zeros_like(mask)
+ys_, xs_ = np.where(perf_i0)
+xd = np.round(CYD - (xs_ - CYI)).astype(int)
+perf_i[ys_, xd] = True
+perf_i = ndi.binary_closing(perf_i)
+def datos_perfil(perf):
+    pie_m = perf & (rows >= FILA_PIE)
+    pad = perf.copy(); pad[SUELO + 1:SUELO + 15, :] = perf[SUELO - 2:SUELO - 1, :]   # suela plana
+    dpie = ndi.distance_transform_edt(pad)
+    cs_pie = np.where(pie_m.any(0))[0]
+    return pie_m, dpie, cs_pie.min(), cs_pie.max()
+def blob_frente(r, lado):
+    xs = np.where(cuerpo[r, F0:F1] if r <= SUELO else False)[0] + F0
+    xs = xs[xs < CX] if lado < 0 else xs[xs > CX]
+    return (xs.min(), xs.max()) if len(xs) else None
+def blob_espalda(r, lado):
+    xs = np.where(bk[r])[0]
+    xs = CB + CX - xs            # a columnas del frente
+    xs = xs[xs < CX] if lado < 0 else xs[xs > CX]
+    return (xs.min(), xs.max()) if len(xs) else None
+def pie_de(lado, perf):
+    pie_m, dpie, C_TALON, C_PUNTA = datos_perfil(perf)
+    filas_f = {}
+    for r in range(FILA_PIE - 3, SUELO + 1):
+        b = blob_frente(r, lado)
+        if b: filas_f[r] = b
+    ult = max(filas_f)
+    punta = np.mean([sum(filas_f[r]) / 2 for r in range(ult - 8, ult - 2) if r in filas_f])
+    talon = np.mean([sum(blob_espalda(r, lado)) / 2 for r in range(600, 612)])
+    def fn(r, c, borde):
+        rr = min(r, ult - 4)
+        while rr not in filas_f: rr -= 1
+        a, b = filas_f[rr]
+        W = (b - a) / 2 * E
+        u = (c - C_TALON) / max(C_PUNTA - C_TALON, 1)
+        xc = ((a + b) / 2 + (u - 0.5) * (punta - talon) - CX) * E
+        # planta redondeada: en cada fila, el tramo del perfil (talón -> puntera) es una
+        # superelipse; hacia la puntera más afilada
+        xs_r = np.where(perf[min(r, SUELO), P0:P1])[0] + P0
+        c0, c1 = xs_r.min(), xs_r.max() + 1
+        s_ = (c + 0.5 - c0) / max(c1 - c0, 1)
+        q = abs(2 * s_ - 1)
+        pexp = 2.6 if s_ < 0.5 else 1.7
+        g = max(0.0, 1 - q ** pexp) ** (1 / pexp)
+        dt = (C_PUNTA - c) * E
+        taper = 0.45 + 0.55 * np.sqrt(min(1.0, dt / 0.09))
+        # canto de arriba (empeine) redondeado
+        Rr = 5.0
+        d = min(dpie[r, c], Rr)
+        f = np.sqrt(max(0.0, 1 - (1 - d / Rr) ** 2))
+        t = W * min(g * taper, 1.0) * max(f, 0.25)
+        t = max(t, 0.004)
+        if borde:
+            t = min(t, 0.006)
+        return xc - t, xc + t
+    return fn
+pid = rejilla(datos_perfil(perf_d)[0], pie_de(-1, perf_d), completa=perf_d)
+pii = rejilla(datos_perfil(perf_i)[0], pie_de(1, perf_i), completa=perf_i)
+print('# piernas: talon/punta', datos_perfil(perf_d)[2:], datos_perfil(perf_i)[2:], 'nodos', sum(x[2] for x in pid), sum(x[2] for x in pii), file=sys.stderr)
 br = rejilla(brazo, nodo, completa=completa, limite=EXT)
 brd = rejilla(brazo_d, nodo, completa=completa, limite=EXT)
 ca = rejilla(cabeza, nodo, completa=completa, limite=EXT)
@@ -241,6 +317,8 @@ def lista(nombre, filas):
     return nombre + ' = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in filas) + ']\n'
 s = lista('REL_CUERPO', cu) + lista('REL_BRAZO_D', brd) + lista('REL_BRAZO_I', br) + lista('REL_ESPADA', es)
 s += lista('REL_CABEZA', ca)
-s += lista('AJ_CUERPO', AJ[0]) + lista('AJ_BRAZO_I', AJ[1]) + lista('AJ_BRAZO_D', AJ[2]) + lista('AJ_CABEZA', AJ[3])
+s += lista('REL_PIE_D', pid) + lista('REL_PIE_I', pii)
+s += lista('AJ_CUERPO', AJ[0]) + lista('AJ_PIE_D', AJ[1]) + lista('AJ_PIE_I', AJ[2])
+s += lista('AJ_BRAZO_I', AJ[3]) + lista('AJ_BRAZO_D', AJ[4]) + lista('AJ_CABEZA', AJ[5])
 s += 'Y_MANO = %.3f\n' % yc
 open('datos.py', 'w').write(s)

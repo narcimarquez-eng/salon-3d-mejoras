@@ -244,7 +244,8 @@ m_espada = material_foto("SO_Espada_Foto", [V_ESPADA], 0.4)
 # ==========================================
 # 2. RELIEVE CERRADO DESDE LA PROFUNDIDAD
 # ==========================================
-def relieve(nombre, filas, mat, paso, ajustes):
+def relieve(nombre, filas, mat, paso, ajustes, pie=False):
+    # pie=True: relieve en el plano del perfil derecho (columna -> Y); los valores son X
     # filas: [fila_px, col0_px, n, n valores delante (mm), n valores detrás (mm)]
     # ajustes: [fila_px, col_px, dx, dz] en décimas de píxel: lleva los nodos del borde
     # al contorno exacto de la foto
@@ -265,8 +266,12 @@ def relieve(nombre, filas, mat, paso, ajustes):
             idx[key] = len(verts)
             cx = c + ajx.get(key, 0.0)
             rz = r + ajz.get(key, 0.0)
-            verts.append([x_de(cx), f[3 + k] * 0.001, z_de(rz)])
-            verts.append([x_de(cx), f[3 + n + k] * 0.001, z_de(rz)])
+            if pie:
+                verts.append([f[3 + k] * 0.001, -(cx - CYD) * E, z_de(rz)])
+                verts.append([f[3 + n + k] * 0.001, -(cx - CYD) * E, z_de(rz)])
+            else:
+                verts.append([x_de(cx), f[3 + k] * 0.001, z_de(rz)])
+                verts.append([x_de(cx), f[3 + n + k] * 0.001, z_de(rz)])
     caras = []
     bordes = {}
     claves = []

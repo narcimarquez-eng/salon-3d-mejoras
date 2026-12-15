@@ -1,5 +1,8 @@
 
 relieve("SO_Cuerpo", REL_CUERPO, m_cuerpo, 3, AJ_CUERPO)
+# Pies aparte: forma del perfil (puntera, empeine, talón) y ancho del frente
+relieve("SO_Pie_D", REL_PIE_D, m_cabeza, 3, AJ_PIE_D, True)
+relieve("SO_Pie_I", REL_PIE_I, m_cabeza, 3, AJ_PIE_I, True)
 relieve("SO_Cabeza", REL_CABEZA, m_cabeza, 3, AJ_CABEZA)
 # Brazos aparte (solapados 8 px con el tronco): al animar cada uno solo sigue a sus huesos
 relieve("SO_Brazo_I", REL_BRAZO_I, m_brazos, 3, AJ_BRAZO_I)

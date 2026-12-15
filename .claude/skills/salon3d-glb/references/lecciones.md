@@ -981,3 +981,16 @@ Mira el script más parecido antes de empezar uno nuevo:
   la foto por vistas (no hay espacio tangente común); la forma ya sale de la profundidad.
 - Siluetas: frente 0,967, perfil 0,929, espalda 0,947 a la primera. 46 k triángulos, 1,7 MB
   quieto y 2,2 MB animado (11 animaciones; la espada va rígida con la mano).
+- **Pies mal (corregido)**: con el relieve de frente los escarpes salían como un bloque cuadrado
+  de la puntera al talón, con dientes de sierra y sin punta. Arreglo: **espinilla y pie aparte**
+  ("SO_Pie_D", "SO_Pie_I", desde bajo la rodilla, fila 503; el tronco llega a la 512) como
+  relieve en el plano **Y-Z del perfil** (`relieve(..., pie=True)`: columna del perfil -> Y, los
+  valores son X). En cada fila el ancho sale del frente y la planta es una superelipse entre
+  talón y puntera (exponente 2,6 hacia el talón, 1,7 hacia la puntera, más afilada), con el canto
+  de arriba redondeado y la suela plana. Material con los perfiles normales (no los de brazo
+  levantado).
+- **En el perfil se ven los dos pies** (el de atrás asoma por encima del de delante): juntarlos
+  da una puntera alta y vertical. El pie cercano es claro en la profundidad (~170) y el lejano
+  oscuro (~90): umbral 125. Cada pierna sale de su perfil (la izquierda del perfil izquierdo,
+  volteado a columnas del derecho). La silueta de perfil baja un poco (0,929 -> 0,923) porque la
+  hoja cuenta también el pie de atrás; a la vista se parece mucho más.
