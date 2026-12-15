@@ -9,7 +9,8 @@ import math
 # desde las imágenes del usuario.
 # ==============================================================================
 # Hoja (2576 x 644 px) alineada con sus mapas. Escala 0,0032 m por píxel (1,85 m de alto).
-# Color: el ALBEDO (sin luces pintadas: la app pone las suyas). Rugosidad y metálico:
+# Color: el ALBEDO (sin luces pintadas). La versión principal es soldado.py (imagen realista).
+# Rugosidad y metálico:
 # public/textures/soldado_atlas_mr.jpg (verde = rugosidad, azul = metálico), mismo encuadre.
 # Cuerpo en relieve cerrado (rejilla de 3 px de la vista de frente y el borde ajustado al píxel
 # exacto del contorno; delante, gris del frente; detrás, gris de la espalda en el píxel espejo;
@@ -190,7 +191,7 @@ def con_peso(v, peso):
 # ==========================================
 # 1. ESCALA, ATLAS Y VISTAS
 # ==========================================
-HOJA = "soldado_foto_atlas"
+HOJA = "soldado_atlas"
 E = 0.0032
 SUELO = 621
 CX = 258         # eje del cuerpo en el frente

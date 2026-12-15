@@ -1044,3 +1044,11 @@ Mira el script más parecido antes de empezar uno nuevo:
   dibujo de perfil la hombrera no llega tan arriba). `mezclar_vistas.py` admite ahora en cada
   vista `"fuera": [[|X| mín, |X| máx, fila mín, fila máx]]`; en los perfiles del soldado 2,
   `[[0.15, 9, 180, 240]]`. Ejemplo: `soldado2/soldado2_barbilla_brazos.jpg`.
+
+## Soldado: versión principal
+
+- El usuario eligió como principal la versión con el color de la **imagen realista**:
+  `soldado/soldado.py|.glb|_animado.glb` (atlas `soldado_foto_atlas`). La del albedo queda como
+  `soldado_albedo.*`. `escribir_script.py` genera las dos.
+- Los dos animados llevan los huesos del brazo movidos a lo alto de su pieza (`mover_huesos.py
+  ... RightArm=-0.285,1.205,-0.036 LeftArm=0.283,1.207,-0.025`), como el Soldado 2.
