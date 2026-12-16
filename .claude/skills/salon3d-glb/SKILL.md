@@ -225,6 +225,9 @@ humano cerrado con profundidad por partes, le busca la cara, le pone botas, un e
 
 ## Animaciones de personajes
 
+**Para un personaje humanoide nuevo, sigue la skill `acabado-personaje`**: el orden completo
+(articulaciones en su sitio, hombreras, animaciones y espada, mezcla de vistas, tela, entrega).
+
 "Animar" humanoide (también `ANIMAR=humanoide` al exportar) pone 61 clips: los 11 de la app y
 las 50 de Armaduras-glb con el prefijo `armadura_` (espada, daga, lanza, hacha, voltereta,
 victoria, correr...). Detalles y cómo actualizarlas: `references/lecciones.md`, "Las 50
@@ -289,6 +292,8 @@ animaciones de armaduras, dentro de la app".
   resultados en `soldado2/` (`vistas_mezcla.json`, `soldado2_mezcla_antes_despues.jpg`).
 - `scripts/tela_huesos.py` — paños, faldones y capas que se mueven como tela: añade huesos al paño
   y graba en cada animación su movimiento simulado (ejemplo `soldado2/tela.json`).
+- `scripts/piezas_malla.py` — lista las piezas sueltas de una malla con su centro, su caja y sus
+  huesos: para medir dónde van las articulaciones y qué piezas son hombrera, brazo o cadera.
 - `scripts/compactar_glb.py` — quita datos sueltos de un GLB sin perder `EXT_materials_bump`.
 - `scripts/atlas_vistas.py` — junta solo las vistas usadas en una textura pequeña (1024 px,
   ~120 KB) para modelos de juego. Ejemplo: `lobo_acorazado/`.

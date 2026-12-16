@@ -72,7 +72,7 @@ llanas qué ha mejorado, qué no y por qué.
 6. **Para** tras 3 vueltas o cuando una vuelta no mejora nada. No pases a cambios del motor
    sin preguntar.
 
-7. **Entrega**: exporta estático y animado, pon "sin repaso" junto al nuevo en el visor
+7. **Entrega** (en un humanoide nuevo, después sigue con la skill `acabado-personaje`): exporta estático y animado, pon "sin repaso" junto al nuevo en el visor
    (`visor/index.html`, lista `MODELOS` y mapa `BLOB` del artefacto), guarda en el repo una
    imagen de antes/después y resume al usuario: qué se midió, qué cambió con números, qué
    no se hizo y por qué.
