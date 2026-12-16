@@ -55,7 +55,7 @@ llanas qué ha mejorado, qué no y por qué.
    | Grietas entre piezas (azul en la silueta) | solapar la pieza grande unos píxeles (`binary_erosion` del hueco, 4 px) |
    | Capa trasera que asoma por delante | mantenerla detrás de la delantera + 6 cm y dentro del perfil |
    | Escalones en el contorno | ajustar los nodos del borde al contorno a 1 px (`AJ_*`) |
-   | Brazo pintado en el costado | texturizar los costados del torso con los perfiles de brazos alzados (pose T) |
+   | Brazo pintado en el costado | texturizar los costados del torso con los perfiles de brazos alzados (pose T); en `mezclar_vistas.py`, `"cuerpo_fuera"` en los perfiles de brazo colgando y comprobar que `brazos.x_min` no toma por brazo piezas del cuerpo (placas de la cadera) |
    | Dos ojos o dos cejas en cada lado de la cara (tras mezclar vistas) | los rasgos del perfil caen en la mejilla: `"fuera_y"` en los perfiles de `vistas_mezcla.json`, solo en la franja de ojos y cejas y con entrada gradual (soldado2). Mirar la cara a 25° y 50° con zoom 8 |
    | Escalón o línea bajo la barbilla | el corte cabeza/tronco pasa por encima de la punta de la barbilla: pasar a la cabeza la piel unida a la cara bajo el corte (soldado2, `menton` en `generar_relieve.py`) |
    | Brazo que se despega del hombro o antebrazo "suelto" al animar | el hueso del brazo está por encima de la pieza (bajo la hombrera): `salon3d-glb/scripts/mover_huesos.py` a lo alto de la pieza; mirar siempre `TPose:0` e `Idle:0` de cerca |

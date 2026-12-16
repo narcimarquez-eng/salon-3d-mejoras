@@ -1099,6 +1099,21 @@ Mira el script más parecido antes de empezar uno nuevo:
   conserva `EXT_materials_bump` (`gltf-transform prune` lo pierde).
 - La caja que centra el esqueleto del "Animar" (`animateQuadruped.ts`) se mide ahora sin las
   armas: la espada hacia delante movía el centro y el esqueleto quedaba 30 cm detrás del cuerpo.
+- **Dos brazos en cada lado (costado del torso con el brazo dibujado)** (`soldado2/soldado2_costado_pose_t.jpg`):
+  la regla de pintar el costado con los perfiles de brazos alzados (pose T) existía en
+  `repaso-personaje`, pero la mezcla no la cumplía por dos motivos:
+  1. El perfil con el brazo colgando seguía pintando el costado allí donde el brazo 3D no lo tapa
+     (el brazo 3D no cae justo donde el dibujado). Ahora cada perfil de brazo colgando lleva
+     `"cuerpo_fuera": [[285, 660, -0.14, 0.26, 8]]` (filas de la hoja donde están el brazo y la
+     mano dibujados, franja en Y y 8 filas de fundido): ahí solo pinta los brazos, y el cuerpo lo
+     pintan `t_der`/`t_izq`, frente y espalda.
+  2. Las placas de la cadera son piezas sueltas con el centro a 0,20–0,21 m del eje y contaban como
+     brazo (`x_min` 0,2): el perfil les pintaba la mano colgando. Con `"brazos": {"x_min": 0.225}`
+     ya son cuerpo (los brazos de verdad están a 0,24 m o más; las hombreras, a 0,32, siguen como
+     brazo y las pinta el perfil, que es donde están dibujadas).
+  Para ver qué foto pinta cada zona: `COLOR_VISTA=1 mezclar_vistas.py ...` (un color por vista) y
+  un render quitando las piezas `SO_Brazo*`; `ZONA=z_min,z_max` imprime los pesos vista a vista.
+  Antes de fijar `x_min`, listar los centros de las piezas sueltas del cuerpo.
 
 ## Soldado: versión principal
 

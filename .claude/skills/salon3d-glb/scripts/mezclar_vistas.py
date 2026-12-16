@@ -16,6 +16,10 @@ islas sueltas y franjas en los costados. Este programa rehace la piel de un GLB 
 Uso (necesita `pip install xatlas pygltflib`):
     python3 mezclar_vistas.py config.json entrada.glb salida.glb [color_alternativo.png]
     DEPURAR=1 ...   pinta de magenta lo que ninguna vista ve (antes de rellenarlo) e imprime por qué
+    COLOR_VISTA=1 ...  pinta cada texel del color de la vista que más pesa en él (gris: ninguna);
+                    sirve para ver qué foto pinta cada zona (p. ej. el costado del torso)
+    ZONA=z_min,z_max ...  imprime, vista a vista, qué pasa en el costado derecho del cuerpo a esa
+                    altura (dentro, visible, peso)
 
 Sirve igual para el GLB quieto y para el animado (conserva huesos, pesos y animaciones). El color
 alternativo (por ejemplo la imagen realista a otra resolución) se escala solo al tamaño de la
@@ -27,13 +31,15 @@ config.json (coordenadas de la hoja, igual que `vista()` de los scripts):
   "color": "fotos/hoja.png", "rugosidad": "fotos/rugosidad.png", "metalico": "fotos/metalico.png",
   "mascara": "fotos/hoja.png",            # alfa > 128 = figura (o fondo blanco si no hay alfa)
   "tam": 2048, "P": 4, "tolerancia": 0.015, "calidad": 85,
-  "brazos": {"x_min": 0.2},               # piezas con el centro a más de 0,2 m del eje = brazos
+  "brazos": {"x_min": 0.225},             # piezas con el centro a más de 0,225 m del eje = brazos
+                                          # (con 0,2 las placas de la cadera del soldado 2, a 0,20-0,21,
+                                          # contaban como brazo y el perfil les pintaba la mano)
   "rug_min": 90, "rug_k": 0.65,           # rugosidad = rug_min + rug_k * gris
   "deshacer": {"M": [[..]], "C0": [..], "C1": [..]},   # espada girada en el script (opcional):
                                           # v = C1 + M (v0 - C0); su foto se toma en v0
   "vistas": [ {"nombre": "frente", "eje": "y", "lado": -1, "h0": .., "h1": .., "w0": .., "w1": ..,
                "c0": .., "c1": .., "r0": .., "r1": .., "peso": 1.3, "fila_min": 0, "espada": false,
-               "sin_brazos": false, "fuera": [[0.15, 9, 180, 240]],
+               "sin_brazos": false, "cuerpo_fuera": [[285, 660, -0.14, 0.26, 8]], "fuera": [[0.15, 9, 180, 240]],
                "fuera_y": [[-0.08, 104, 180, 0.04, 12]]}, ...]
 }
 h = X (eje "y") o Y (eje "x"); w = Z. La columna de la hoja es c0 + (h-h0)/(h1-h0)*(c1-c0) y la
@@ -234,6 +240,7 @@ def main():
     # ---------- mezcla ----------
     acum = np.zeros((len(tt), 5), np.float64); wsum = np.zeros(len(tt))
     mejor_w = np.full(len(tt), -1.0); mejor_s = np.zeros((len(tt), 5))
+    dom_w = np.zeros(len(tt)); dom_v = np.full(len(tt), -1)      # vista que más pesa (COLOR_VISTA=1)
     dbg = []; difs = {}
     for v in cfg['vistas']:
         eje, lado = v['eje'], v['lado']
@@ -273,6 +280,17 @@ def main():
             dentro_f = np.minimum(rs - fa, fb - rs)
             dentro_f = np.clip(dentro_f / bf, 0, 1) if bf > 0 else (dentro_f >= 0).astype(float)
             suave = np.minimum(suave, 1 - (1 - fuera_h) * dentro_f)
+        # "cuerpo_fuera": [[fila mín, fila máx, Y mín, Y máx, filas de fundido]]. En un perfil con el
+        # brazo colgando, el brazo y la mano dibujados tapan el costado del torso y el brazo 3D no
+        # cubre lo mismo: el costado cogía otro brazo y otra mano (dos brazos en cada lado). En esa
+        # franja esta vista solo pinta los brazos; el costado lo pintan los perfiles de brazos
+        # alzados (pose T) y, de refilón, frente y espalda
+        for cf in v.get('cuerpo_fuera', []):
+            fa, fb, ya, yb = cf[:4]; bf = cf[4] if len(cf) > 4 else 0
+            df = np.minimum(rs - fa, fb - rs)
+            df = np.clip(df / bf, 0, 1) if bf > 0 else (df >= 0).astype(float)
+            df = df * ((P3[:, 1] >= ya) & (P3[:, 1] <= yb)) * (~es_brazo & ~es_esp)
+            suave = np.minimum(suave, 1 - df)
         propio = es_esp if v.get('espada') else ~es_esp
         if v.get('sin_brazos'):
             propio = propio & ~es_brazo
@@ -298,6 +316,17 @@ def main():
         if os.environ.get('DEPURAR'):
             dbg.append((v['nombre'], dentro_v, propio, vis, nd))
         acum += s * w[:, None]; wsum += w
+        mas = w > dom_w; dom_w[mas] = w[mas]; dom_v[mas] = cfg['vistas'].index(v)
+        if os.environ.get('ZONA'):      # ZONA="z_min,z_max": costado derecho del cuerpo a esa altura
+            za, zb_ = [float(x) for x in os.environ['ZONA'].split(',')]
+            q = ~es_brazo & ~es_esp & (N3[:, 0] < -0.3) & (P3[:, 0] < -0.1) & (P3[:, 2] > za) & (P3[:, 2] < zb_)
+            vv = vis if lado != 0 else np.ones(len(tt), bool)
+            print(f"    zona {v['nombre']}: n={int(q.sum())} dentro {dentro_v[q].mean():.2f} propio {propio[q].mean():.2f} "
+                  f"visible {vv[q].mean():.2f} nd {nd[q].mean():.2f} filas {np.percentile(rs[q], [5, 50, 95]).round(0)} "
+                  f"cols {np.percentile(cs[q], [5, 50, 95]).round(0)} peso {w[q].mean():.3f}")
+            qq = q & (w > 1e-4)
+            if qq.any():
+                print(f"      con peso {qq.sum() / q.sum():.2f}: Y {np.percentile(P3[qq, 1], [5, 50, 95]).round(3)} filas {np.percentile(rs[qq], [5, 50, 95]).round(0)} suave {np.percentile(suave[qq], [5, 50, 95]).round(2)}")
         # reserva sin visibilidad (para texels que ninguna vista ve)
         w2 = nd * (dentro_v & propio)
         mej = w2 > mejor_w
@@ -324,6 +353,12 @@ def main():
             dd, ii = kd.query(P3[faltan], k=6)
             ww = 1.0 / np.maximum(dd, 1e-4)
             res[faltan] = (res[vistos][ii] * ww[..., None]).sum(1) / ww.sum(1, keepdims=True)
+    if os.environ.get('COLOR_VISTA'):  # cada texel del color de la vista que más pesa en él
+        pal = np.array([[230, 60, 60], [60, 200, 60], [60, 90, 230], [230, 200, 40], [40, 220, 220],
+                        [220, 60, 220], [250, 250, 250], [120, 120, 120]], float)
+        res[:, :3] = pal[np.where(dom_v >= 0, dom_v, 7) % 8]
+        print('colores:', {v['nombre']: pal[i % 8].astype(int).tolist() for i, v in enumerate(cfg['vistas'])},
+              'sin vista: gris')
     if os.environ.get('DEPURAR'):      # texels sin vista visible en magenta
         res[sin, :3] = [255, 0, 255]
 
