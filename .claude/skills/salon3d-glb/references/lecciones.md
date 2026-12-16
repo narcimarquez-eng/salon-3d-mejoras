@@ -1114,6 +1114,25 @@ Mira el script más parecido antes de empezar uno nuevo:
   Para ver qué foto pinta cada zona: `COLOR_VISTA=1 mezclar_vistas.py ...` (un color por vista) y
   un render quitando las piezas `SO_Brazo*`; `ZONA=z_min,z_max` imprime los pesos vista a vista.
   Antes de fijar `x_min`, listar los centros de las piezas sueltas del cuerpo.
+- **Tela que se mueve como tela** (`scripts/tela_huesos.py`, ejemplo `soldado2/tela.json`,
+  `soldado2/soldado2_tela.gif`): el paño de la entrepierna iba pegado a los muslos (40 % a cada
+  uno) y se estiraba como goma entre las piernas. El programa añade cadenas de huesos que cuelgan
+  de Hips, pasa a ellas los vértices del paño (con fundido arriba y a los lados) y simula cada
+  animación (partículas con gravedad, inercia, muelle hacia su sitio, choque con los muslos, límite
+  de giro y un plano que no deja meterse en el cuerpo). Graba los giros como pistas de la
+  animación: el GLB lo lleva dentro. Tarda unos 2 minutos para 61 animaciones.
+  Lo que se aprendió ajustándolo:
+  - **No colgar el paño del cinturón**: por encima de la entrepierna va pegado a la cadera, y si
+    gira desde ahí estira la falda de los lados en picos. Colgarlo desde donde queda suelto (0,80).
+  - **Bajo la entrepierna, solo el paño suelto** (`"recorte": [[0.62, 0.068]]`): con el fundido en
+    x entraban las caras interiores de los muslos y en la patada salían picos largos.
+  - **Choque solo con el centro** (`"ancho": 0.04`) y **límite de giro** (`"angulo_max"` 35–45°):
+    si el muslo coge el paño entero, al subir la rodilla lo pone horizontal.
+  - Hacerlo **al final** (después de `mezclar_vistas.py`): la mezcla conserva pesos y animaciones,
+    pero si se rehace desde el animado sin tela hay que volver a pasar `tela_huesos.py`.
+  - Para verlo: `SEGUIR=1 vistas_animacion.cjs` (la cámara sigue la cadera) y **como mucho unos 10
+    fotogramas por llamada**: con 20 en fila (12 000 px) el lienzo pasa del máximo del navegador y
+    los fotogramas salen descuadrados.
 
 ## Soldado: versión principal
 
