@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visor de personajes</title>
-<meta name="claude:search" content="Visor 3D para comparar modelos: el Toyota Auris 2007 negro hecho desde una foto y el anterior, el tronco con muñones de ramas, la tortuga-rinoceronte (pintada por partes y de una pieza), el ciervo felino de astas (cuadrúpedo) con y sin repaso, el robot alado con y sin repaso, el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
+<meta name="claude:search" content="Visor 3D para comparar modelos: el elfo mago protagonista con bastón (textura de fotos mezcladas y faldón de tela), el Toyota Auris 2007 negro hecho desde una foto y el anterior, el tronco con muñones de ramas, la tortuga-rinoceronte (pintada por partes y de una pieza), el ciervo felino de astas (cuadrúpedo) con y sin repaso, el robot alado con y sin repaso, el lobo gris y su versión rojiza, el esqueleto arquero de 7 vistas, la versión antes del repaso, la misma figura con los costados del perfil normal y el esqueleto guerrero anterior. Se ven uno o dos modelos a la vez sobre peanas, se giran con el ratón o el dedo, se reproducen las animaciones a la vez y se enciende o apaga la rugosidad y el metálico. Fondo oscuro de vitrina.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -64,6 +64,10 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
+  {id: 'elfo_mago_mezcla', nombre: 'Elfo mago · fotos mezcladas · protagonista', nota: 'Hoja de vistas con bastón: color, profundidad, gris (rugosidad) y metálico; cara con un solo ojo por lado, bastón con su dibujo y faldón de delante que se mueve como tela en las 61 animaciones',
+   quieto: '../elfo_mago/elfo_mago_mezcla.glb', animado: '../elfo_mago/elfo_mago_mezcla_animado.glb'},
+  {id: 'elfo_mago', nombre: 'Elfo mago (textura de la app)', nota: 'La misma forma con la textura que pone la app (una vista por zona)',
+   quieto: '../elfo_mago/elfo_mago.glb', animado: '../elfo_mago/elfo_mago_animado.glb'},
   {id: 'soldado', nombre: 'Soldado (imagen real) · principal', nota: 'Hoja de 7 vistas: color de la imagen real (luces y brillos pintados), rugosidad y metálico de sus mapas, forma de la profundidad; espada en la mano',
    quieto: '../soldado/soldado.glb', animado: '../soldado/soldado_animado.glb'},
   {id: 'soldado_albedo', nombre: 'Soldado (albedo)', nota: 'La misma forma con el color del albedo (sin luces pintadas)',
@@ -117,6 +121,10 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
+  'elfo_mago.glb': '/_blob/8a218e923f9b499f341a67d864fbc327',
+  'elfo_mago_animado.glb': '/_blob/795c4e98fffeb830edeee771d04e45aa',
+  'elfo_mago_mezcla.glb': '/_blob/d4a2f5d7e856bf52ea988d5a0965d5ce',
+  'elfo_mago_mezcla_animado.glb': '/_blob/5ff0306e636433ada942fde42528e749',
   'soldado.glb': '/_blob/50e75770c44da78b0b02d69c9bb3176b',
   'soldado_animado.glb': '/_blob/815d625c9de70c15bd2cfc610125324e',
   'soldado_albedo.glb': '/_blob/40318b90764f725c0fd6a40a90f51945',
@@ -182,7 +190,7 @@ const matPeana = new THREE.MeshStandardMaterial({color: 0x15130f, roughness: 0.9
 const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
-  {sel: 'soldado2_mezcla', modelo: null, mixer: null, peana: null, x: 0},
+  {sel: 'elfo_mago_mezcla', modelo: null, mixer: null, peana: null, x: 0},
   {sel: 'soldado2_real', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {

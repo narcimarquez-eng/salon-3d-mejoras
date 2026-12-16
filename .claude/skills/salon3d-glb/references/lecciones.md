@@ -1169,3 +1169,26 @@ Mira el script más parecido antes de empezar uno nuevo:
   `soldado_albedo.*`. `escribir_script.py` genera las dos.
 - Los dos animados llevan los huesos del brazo movidos a lo alto de su pieza (`mover_huesos.py
   ... RightArm=-0.285,1.205,-0.036 LeftArm=0.283,1.207,-0.025`), como el Soldado 2.
+
+## Elfo mago (`elfo_mago/`, diciembre)
+
+Hecho de punta a punta con la skill `acabado-personaje`. Hoja de 4096 x 1024 con fondo
+transparente (color, profundidad, gris como rugosidad y metálico) y bastón dibujado aparte.
+- **Bastón en vez de espada**: mismo montaje que la espada del soldado 2 (puño `mano_cerrada`,
+  giro `ESP_M` sacado de `IGUALAR`), pero 40° hacia arriba desde la dirección de la hoja y con el
+  cristal al frente: columnas de `ESP_M` = [EY2, -EX, D], con D = cos40·EZ + sin40·EY y
+  EY2 = cos40·EY - sin40·EZ. Bastón redondo: grosor `sqrt(d(2W-d))` en el relieve.
+- `preparar_texturas.py` borra de la hoja los bastones dibujados junto a las vistas en pose T
+  (si no, los costados del cuerpo cogen trozos de bastón): hojas `*_limpia.png`.
+- **El "Animar" de la app recentra el modelo con la caja** y un arma larga la mueve: el elfo
+  animado quedó 6 cm hacia delante (z +0,0595) respecto al quieto. `mezclar_vistas.py` proyectaba
+  la textura 6 cm corrida y no encontraba el bastón (0 triángulos). Ahora admite
+  `DESFASE=dx,dy,dz` (resta del animado lo que lo movió la app; se saca comparando las cajas de
+  los dos GLB). **Mírala siempre antes de mezclar el animado**: si "triángulos de espada" no es
+  igual en el quieto y en el animado, falta el desfase.
+- **Túnica larga y tela**: solo el faldón de delante (±0,10 m) como tela. El panel ancho de la
+  espalda como tela estiraba el bajo de la túnica en una lámina plana al dar patadas o correr
+  (el borde de abajo une la cara de delante y la de detrás del relieve, y los lados siguen a las
+  piernas): se probó con ±0,19, ±0,15 y ±0,07 m y en todos salía. Se deja siguiendo a las piernas.
+- Queda: las paredes del relieve entre el abrigo abierto y las piernas salen con rayas doradas
+  estiradas vistas de lado (propio del relieve).

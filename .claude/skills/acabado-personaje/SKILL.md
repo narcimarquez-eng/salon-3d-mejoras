@@ -105,6 +105,9 @@ usuario prefiere como principales. Borra después los `*_textura.jpg`. Ejemplo:
   ojos por lado. Mírala a 25° y 50°.
 - **Espada**: `"deshacer"` + `"grosor"` para que la hoja coja su vista.
 - **Para ver qué foto pinta cada zona**: `COLOR_VISTA=1`.
+- **Animado movido por la app**: el "Animar" recentra con la caja y un arma larga lo desplaza.
+  Compara las cajas del quieto y del animado y, si difieren, mezcla el animado con
+  `DESFASE=dx,dy,dz`. Los "triángulos de espada" deben salir iguales en los dos (elfo mago: 6 cm).
 
 ## 8. Tela que se mueve como tela
 

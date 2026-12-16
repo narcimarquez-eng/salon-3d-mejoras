@@ -1,0 +1,77 @@
+{
+ "malla": "EL_Cuerpo",
+ "padre": "Hips",
+ "fps": 30,
+ "capsulas": [
+  [
+   "RightUpLeg",
+   "RightLeg",
+   0.1
+  ],
+  [
+   "LeftUpLeg",
+   "LeftLeg",
+   0.1
+  ],
+  [
+   "RightLeg",
+   "RightFoot",
+   0.08
+  ],
+  [
+   "LeftLeg",
+   "LeftFoot",
+   0.08
+  ]
+ ],
+ "panos": [
+  {
+   "nombre": "Tela_Delante",
+   "puntos": [
+    [
+     0,
+     1.0,
+     0.225
+    ],
+    [
+     0,
+     0.85,
+     0.225
+    ],
+    [
+     0,
+     0.7,
+     0.225
+    ],
+    [
+     0,
+     0.55,
+     0.228
+    ],
+    [
+     0,
+     0.4,
+     0.23
+    ],
+    [
+     0,
+     0.24,
+     0.23
+    ]
+   ],
+   "zona": {
+    "x": 0.1,
+    "fundido_x": 0.03,
+    "y_arriba": 1.01,
+    "y_lleno": 0.9,
+    "y_abajo": 0.2,
+    "z_min": 0.12
+   },
+   "ancho": 0.05,
+   "rigidez": 20,
+   "amortiguacion": 4,
+   "angulo_max": 45,
+   "lado": 1
+  }
+ ]
+}

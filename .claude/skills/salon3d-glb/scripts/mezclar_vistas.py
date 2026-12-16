@@ -16,6 +16,8 @@ islas sueltas y franjas en los costados. Este programa rehace la piel de un GLB 
 Uso (necesita `pip install xatlas pygltflib`):
     python3 mezclar_vistas.py config.json entrada.glb salida.glb [color_alternativo.png]
     DEPURAR=1 ...   pinta de magenta lo que ninguna vista ve (antes de rellenarlo) e imprime por qué
+    DESFASE=dx,dy,dz ...  para el animado: lo que la app lo ha movido respecto al quieto (m del GLB;
+                          compara las cajas de los dos, p. ej. con inspeccionar_glb.py)
     COLOR_VISTA=1 ...  pinta cada texel del color de la vista que más pesa en él (gris: ninguna);
                     sirve para ver qué foto pinta cada zona (p. ej. el costado del torso)
     ZONA=z_min,z_max ...  imprime, vista a vista, qué pasa en el costado derecho del cuerpo a esa
@@ -49,6 +51,7 @@ solo usan esas vistas; la espada no tapa nada en las demás vistas (no está dib
 Ejes del GLB: x = X, y = Z (arriba), z = -Y.
 """
 import json
+import os
 import struct
 import sys
 from io import BytesIO
@@ -150,6 +153,12 @@ def main():
     pos_all = np.concatenate(pos_all); caras = np.concatenate(caras)
     nor_all = np.concatenate([d['nor'] for d in datos]); uv_old = np.concatenate([d['uv'] for d in datos])
     print('vértices', len(pos_all), 'triángulos', len(caras))
+    # DESFASE=dx,dy,dz (m del GLB): cuánto ha movido el "Animar" de la app el modelo respecto al
+    # quieto (recentra en X/Z con la caja, que se va hacia un arma larga). Solo para proyectar
+    pos_proy = pos_all
+    if os.environ.get('DESFASE'):
+        pos_proy = pos_all - np.array([float(t) for t in os.environ['DESFASE'].split(',')])
+        print('desfase', os.environ['DESFASE'])
 
     # triángulos de la espada: los que la app pintó con la vista de la espada
     ue = cfg.get('u_espada')
@@ -165,7 +174,7 @@ def main():
         from scipy.sparse.csgraph import connected_components
         dz = cfg['deshacer']
         Mx = np.array(dz['M']); C0 = np.array(dz['C0']); C1 = np.array(dz['C1'])
-        cg = pos_all[caras].mean(1)                         # glTF -> coordenadas del script
+        cg = pos_proy[caras].mean(1)                         # glTF -> coordenadas del script
         U = C0 + (np.stack([cg[:, 0], -cg[:, 2], cg[:, 1]], 1) - C1) @ Mx
         ve = [v for v in cfg['vistas'] if v.get('espada')][0]
         ex_ = 1 if ve['eje'] == 'x' else 0
@@ -193,7 +202,7 @@ def main():
         adj = coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(nv, nv))
         nc, lab = connected_components(adj, directed=False)
         lt = lab[caras[:, 0]]
-        cx = np.bincount(lt, pos_all[caras].mean(1)[:, 0], nc) / np.maximum(np.bincount(lt, None, nc), 1)
+        cx = np.bincount(lt, pos_proy[caras].mean(1)[:, 0], nc) / np.maximum(np.bincount(lt, None, nc), 1)
         brazo_tri = (np.abs(cx[lt]) > cfg['brazos']['x_min']) & ~espada_tri
         print('piezas', nc, 'triángulos de brazos', int(brazo_tri.sum()))
 
@@ -227,7 +236,7 @@ def main():
     b0 = 1 - b1 - b2
     bc = np.clip(np.stack([b0, b1, b2], 1), 0, 1); bc /= bc.sum(1, keepdims=True)
     vo = vmap[idx_n[tt]]                       # vértices originales del triángulo
-    Pg = (pos_all[vo] * bc[..., None]).sum(1)
+    Pg = (pos_proy[vo] * bc[..., None]).sum(1)
     Ng = (nor_all[vo] * bc[..., None]).sum(1)
     Ng /= np.maximum(np.linalg.norm(Ng, axis=1, keepdims=True), 1e-9)
     # a ejes del script: X = x, Y = -z, Z = y
