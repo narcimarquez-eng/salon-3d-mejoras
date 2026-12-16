@@ -1147,6 +1147,20 @@ Mira el script más parecido antes de empezar uno nuevo:
     todo brazo desde −0,27. Sin costura en TPose ni con el brazo en alto, a 0° y a 50°.
   - Después: volver a pasar las animaciones (`IGUALAR=1`), la mezcla y la tela, en ese orden. La
     tela usa las cápsulas de los huesos de la pierna, así que también se rehace.
+- **Pasado a la app** ("Animar" humanoide, `computeHumanoidRig` y `pegarAlBrazo` en
+  `animateQuadruped.ts`). Hombro: se sube desde la cadera buscando el hueco entre tronco y brazo;
+  donde se cierra está la axila. y = 0,35·axila + 0,65·(lo más alto sobre la columna del brazo),
+  y x = mitad entre el borde del tronco y el centro del brazo. Codo, rodilla y tobillo: centro de
+  los vértices de ese lado en su franja de altura (rodilla a 0,285 H, tobillo a 0,055 H). Con los
+  brazos aparte, el cuerpo por fuera del tronco y por encima de la axila pasa al brazo con
+  fundido (por encima del hombro, repartido con la clavícula). Soldado 2 desde la app: hombro
+  (±0,245; 1,424), rodilla (0,158; 0,527), tobillo (0,182; 0,102); sin huecos en TPose ni en
+  victory. Probado también con el esqueleto arquero (igual o mejor) y el orco guerrero.
+- **Orco guerrero**: el mango del hacha ("Or_Mango") no contaba como arma y medía las piernas
+  0,66 m de ancho. Con eso, los antebrazos y brazaletes (que cuelgan junto al muslo) iban pegados
+  a la pierna y en TPose se quedaban abajo. Ahora "mango|empuñadura|hilt" son armas, y lo que
+  queda por fuera de las piernas, por encima de 0,3 H, pasa del peso de la pierna al hueso del
+  brazo más cercano.
 
 ## Soldado: versión principal
 

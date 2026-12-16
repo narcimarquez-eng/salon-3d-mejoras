@@ -105,9 +105,14 @@ Panel **"Posición y Tamaño Translúcido (Junto al Frente)"** → **Abrir edito
 ## 7. Animar (cuadrúpedo o humanoide)
 
 - Botones **Cuadrúpedo** y **Humanoide** en el recuadro verde "Animar". Humanoide: bípedo en
-  pose A o T mirando al frente; 19 huesos y 11 animaciones (Idle, Walk, Attack, Hit, Death...).
+  pose A o T mirando al frente; 19 huesos y 61 animaciones (las 11 de la app y 50 de Armaduras-glb).
   Una pieza con "Arco"/"Bow" en el nombre va rígida en la mano derecha y Attack pasa a ser un
   disparo con arco; otras armas (espada, hacha, escudo...) van rígidas en la mano más cercana.
+- **Humanoide coloca las articulaciones midiendo el modelo** (desde diciembre): hombro en la bola
+  del hombro (entre la axila y lo alto del hombro), codo en el centro del brazo, rodilla y
+  tobillo en el centro de la pierna y de la bota. Con los brazos como piezas aparte (nombre
+  "Brazo"/"Arm"), la hombrera y el costado bajo ella siguen al brazo. Lo que queda por fuera de
+  las piernas no se pega a ellas, y los mangos ("Mango", "Empuñadura") van con la mano como armas.
 
 - Recuadro verde **"Animar como cuadrúpedo"**, en la pestaña Blender Python (bajo "Bajar escena
   actual en .GLB") y en Monstruos & GLB. Pone al modelo del visor (un script o un .glb cargado)

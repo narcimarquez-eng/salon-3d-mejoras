@@ -38,8 +38,18 @@ Armaduras-glb con el prefijo `armadura_`). Exporta también el quieto.
 
 ## 5. Articulaciones en su sitio (siempre, no esperar a que se quejen)
 
-El esqueleto del "Animar" se coloca por proporciones y falla: en el Soldado 2 el hombro estaba
-en la axila, y las ingles, rodillas y tobillos estaban 3–5 cm hacia fuera.
+Desde diciembre, el "Animar" humanoide de la app las coloca midiendo el modelo
+(`computeHumanoidRig` en `src/human/animateQuadruped.ts`):
+- el hombro, por el hueco entre el tronco y el brazo
+- el codo, la rodilla y el tobillo, en el centro de su pieza
+- con los brazos aparte, la hombrera y el costado bajo ella van con el brazo
+
+Con el Soldado 2 sale a 1 cm de lo medido a mano. Antes las ponía por proporciones: el hombro
+quedaba en la axila y las ingles, rodillas y tobillos, 3–5 cm hacia fuera.
+
+**Mira siempre la imagen de `ver_huesos.cjs`.** Si algo cae fuera de sitio, corrígelo a mano
+con los pasos de abajo. Pasa, por ejemplo, con los brazos en pose T (no hay hueco: vuelve a las
+proporciones) o con piezas mal nombradas. Si el arreglo vale para todos, llévalo a la app.
 
 1. **Míralas**: `ES=1 node $R/ver_huesos.cjs animado.glb huesos_antes.png "0,90"` (con vite en
    marcha). Es también la imagen que se enseña al usuario.
@@ -62,6 +72,8 @@ en la axila, y las ingles, rodillas y tobillos estaban 3–5 cm hacia fuera.
    - **Hombrera** (`"piezas": true`): por alturas, 45 % brazo arriba y 100 % abajo.
    - **Parte alta de la pieza del brazo**: al hueso del brazo, no al antebrazo.
    - Las reglas se aplican en orden: pon primero la del costado y después la de la hombrera.
+   - Nombra en el script los brazos aparte con "Brazo" y los mangos con "Mango": la app los
+     reconoce por el nombre (el antebrazo "Antebrazo" no cuenta como brazo aparte).
 5. **Comprueba** con `ALT=0.68 ZOOM=1.7 node $R/vistas_animacion.cjs hp.glb out.png "TPose:0.5;armadura_victory:0.5" 0`
    y lo mismo a 50°. Para las piernas: `SEGUIR=1 ALT=0.3 ZOOM=1.6 ... "armadura_kick:0.5;armadura_run:0.25;armadura_crouch:0.6;armadura_jump:0.3" 70`.
    No debe haber huecos, tiras estiradas ni piezas que se queden atrás.
@@ -124,6 +136,6 @@ sky_breaker. Como mucho unos 10 fotogramas por llamada. Para un GIF, en tandas d
 
 ## Orden en una línea
 
-quieto → repaso → manos/arma → animado → `ver_huesos` → `mover_huesos` → `repartir_pesos` →
+quieto → repaso → manos/arma → animado → `ver_huesos` → (solo si hace falta: `mover_huesos` → `repartir_pesos`) →
 `IGUALAR` → compactar → mezcla (normal y real) → tela → compactar → revisar → entregar.
 Si se vuelve a exportar el animado desde la app, hay que repetir todo lo que va detrás.

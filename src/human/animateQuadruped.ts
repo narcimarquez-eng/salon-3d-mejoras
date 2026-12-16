@@ -38,7 +38,7 @@ const HORN = /(^|[^a-z])(cuerno|cuernos|asta|astas|candil|candiles|horn|horns|an
 // mochila va rígido con el pecho. Así, al tensar el arco, el brazo no arrastra el pecho.
 const ARM_PART = /(^|[^a-z])(brazo|arm)([^a-z]|$)/i;
 const BACK_PART = /carcaj|aljaba|quiver|mochila|backpack/i;
-const PROP = /arco|bow|espada|sword|escudo|shield|hacha|axe|lanza|spear|arma|weapon|baston|bastón|staff|cayado|daga|dagger|maza|mace/i;
+const PROP = /arco|bow|espada|sword|mango|empu[ñn]adura|hilt|escudo|shield|hacha|axe|lanza|spear|arma|weapon|baston|bastón|staff|cayado|daga|dagger|maza|mace/i;
 
 function pickMaterial(mesh: THREE.Mesh): THREE.Material | THREE.Material[] {
   // Los modelos del estudio Python guardan su material PBR "de verdad" aparte del que se ve
@@ -271,7 +271,15 @@ export function fillMissingBoneTracks(clips: THREE.AnimationClip[], boneNames: s
   }
 }
 
-function computeHumanoidRig(parts: Part[], H: number, topY: number): HumanRig {
+/**
+ * Hombro medido en la malla (solo si los brazos cuelgan separados del tronco: pose A).
+ * axila = lo más alto del hueco entre tronco y brazo; tronco = borde del tronco ahí (|x|);
+ * x, y = centro de la bola del hombro, entre la axila y lo alto del hombro.
+ */
+type Hombro = { axila: number; tronco: number; x: number; y: number };
+type RigMedido = HumanRig & { hombros: { Right?: Hombro; Left?: Hombro }; fuera: number };
+
+function computeHumanoidRig(parts: Part[], H: number, topY: number): RigMedido {
   const body: Float32Array[] = parts.filter((p) => !p.prop).map((p) => p.geo.attributes.position.array as Float32Array);
   const each = (fn: (x: number, y: number, z: number) => void) => {
     for (const a of body) for (let i = 0; i < a.length; i += 3) fn(a[i], a[i + 1], a[i + 2]);
@@ -314,6 +322,49 @@ function computeHumanoidRig(parts: Part[], H: number, topY: number): HumanRig {
   };
   const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
+  // Centro de una franja de altura de un lado (|x| > xMin): rodilla, tobillo, codo
+  const centroLado = (s: number, y0: number, y1: number, xMin: number): V3 | null => {
+    let sx = 0, sy = 0, sz = 0, n = 0;
+    each((x, y, z) => {
+      if (y >= y0 && y <= y1 && x * s > xMin) { sx += x; sy += y; sz += z; n++; }
+    });
+    return n >= 8 ? [sx / n, sy / n, sz / n] : null;
+  };
+  // Hombro: se sube desde la cadera buscando el hueco entre tronco y brazo; donde se cierra
+  // está la axila. El esqueleto por proporciones lo ponía en la axila o fuera del brazo, y el
+  // brazo giraba desde ahí (soldado 2: medido así sale a 1 cm de lo medido a mano).
+  const medirHombro = (s: number): Hombro | null => {
+    const paso = 0.006 * H;
+    let ultimo: { y: number; tronco: number; dentro: number; fuera: number } | null = null;
+    for (let y = 0.55 * H; y < 0.85 * H; y += paso) {
+      const ax: number[] = [];
+      each((x, yy) => {
+        if (yy >= y && yy < y + paso && x * s > 0.02 * H) ax.push(Math.abs(x));
+      });
+      let hueco = false;
+      if (ax.length >= 10) {
+        ax.sort((a, b) => a - b);
+        let k = 0, d = 0;
+        for (let i = 0; i < ax.length - 1; i++) if (ax[i + 1] - ax[i] > d) { d = ax[i + 1] - ax[i]; k = i; }
+        if (d > 0.012 * H && ax[k] > 0.05 * H && k >= 4 && ax.length - k - 1 >= 4) {
+          ultimo = { y: y + paso, tronco: ax[k], dentro: ax[k + 1], fuera: ax[ax.length - 1] };
+          hueco = true;
+        }
+      }
+      if (!hueco && ultimo) break;
+    }
+    if (!ultimo) return null;
+    const columna = (ultimo.dentro + ultimo.fuera) / 2;
+    let alto = -Infinity;
+    each((x, y) => {
+      if (x * s > 0 && Math.abs(Math.abs(x) - columna) < 0.02 * H && y > alto) alto = y;
+    });
+    if (!isFinite(alto) || alto < ultimo.y + 0.05 * H) return null;
+    const y = Math.min(0.35 * ultimo.y + 0.65 * alto, 0.86 * H);
+    return { axila: ultimo.y, tronco: ultimo.tronco, x: s * (ultimo.tronco + columna) / 2, y };
+  };
+  const hombros = { Right: medirHombro(-1) ?? undefined, Left: medirHombro(1) ?? undefined };
+
   const zHips = zAt(0.45 * H, 0.55 * H);
   const zChest = zAt(0.65 * H, 0.78 * H);
   const hips: V3 = [0, 0.5 * H, zHips];
@@ -325,23 +376,35 @@ function computeHumanoidRig(parts: Part[], H: number, topY: number): HumanRig {
 
   const arm = (s: number) => {
     const tip = hand(s);
-    const shoulder: V3 = [s * 0.1 * H, 0.79 * H, zChest];
-    const clavicle: V3 = [s * 0.03 * H, 0.8 * H, zChest];
+    const m = s < 0 ? hombros.Right : hombros.Left;
+    const shoulder: V3 = m ? [m.x, m.y, zChest] : [s * 0.1 * H, 0.79 * H, zChest];
+    const clavicle: V3 = [s * 0.03 * H, m ? Math.max(0.8 * H, m.y + 0.02 * H) : 0.8 * H, zChest];
     const wrist = lerp3(tip, shoulder, 0.1);
-    const elbow = lerp3(shoulder, wrist, 0.5);
+    let elbow = lerp3(shoulder, wrist, 0.5);
+    if (m) {
+      // codo en el centro del brazo a esa altura (fuera del tronco)
+      const c = centroLado(s, elbow[1] - 0.01 * H, elbow[1] + 0.01 * H, m.tronco + 0.006 * H);
+      if (c) elbow = [c[0], elbow[1], c[2]];
+    }
     return { clavicle, shoulder, elbow, wrist, handEnd: tip };
   };
   const leg = (s: number) => {
     const f = foot(s);
-    const hip: V3 = [f.x * 0.85, 0.47 * H, zHips];
-    const ankle: V3 = [f.x, 0.055 * H, f.z - 0.02 * H];
-    const knee: V3 = [f.x * 0.95, 0.27 * H, zAt(0.25 * H, 0.29 * H) + 0.01 * H];
-    const toe: V3 = [f.x, 0.01 * H, f.toeZ];
+    // Rodilla y tobillo en el centro de la pierna y de la bota a su altura (por proporciones
+    // salían 3-5 cm hacia fuera y la rodilla baja); la ingle, encima de la rodilla.
+    const cr = centroLado(s, 0.26 * H, 0.31 * H, 0.04 * H);
+    const ct = centroLado(s, 0.04 * H, 0.08 * H, 0.04 * H);
+    const knee: V3 = cr ? [cr[0], 0.285 * H, cr[2]] : [f.x * 0.95, 0.27 * H, zAt(0.25 * H, 0.29 * H) + 0.01 * H];
+    const ankle: V3 = ct ? [ct[0], 0.055 * H, ct[2]] : [f.x, 0.055 * H, f.z - 0.02 * H];
+    const hip: V3 = cr ? [cr[0] * 0.95, 0.47 * H, zHips] : [f.x * 0.85, 0.47 * H, zHips];
+    const toe: V3 = [ankle[0], 0.01 * H, f.toeZ];
     return { hip, knee, ankle, toe };
   };
   // El lado derecho del personaje queda en -X (mira a +Z)
   const R = arm(-1), L = arm(1), RL = leg(-1), LL = leg(1);
   return {
+    hombros,
+    fuera,
     bones: [
       { name: 'Hips', parent: null, head: hips, tail: spine },
       { name: 'Spine', parent: 'Hips', head: spine, tail: chest },
@@ -471,6 +534,76 @@ export async function rigHumanoidFromObject(
       ? createVoxelHeatSolver(bodyPartGeos, bodySubRig, { gridResolution: 44, iterations: 40 })
       : null;
 
+  // Con los brazos aparte, el cuerpo no sigue a los huesos del brazo, y la hombrera y el
+  // costado que queda bajo ella (que son del cuerpo) se quedaban quietos al alzar el brazo:
+  // el brazo se separaba de la hombrera. Se pasan al brazo con fundido según se alejan del
+  // tronco (todo brazo a 2,5 cm por fuera de la bola del hombro) y, por encima del hombro,
+  // repartidos con la clavícula para que la hombrera no se meta en el cuello.
+  const pegarAlBrazo = (pos: Float32Array, sk: { index: Uint16Array; weight: Float32Array }) => {
+    for (const side of separatedSides) {
+      const m = rig.hombros[side];
+      if (!m) continue;
+      const s = side === 'Right' ? -1 : 1;
+      const x0 = m.tronco + 0.002 * H, x1 = Math.abs(m.x) + 0.014 * H;
+      const iArm = idx(side + 'Arm'), iSh = idx(side + 'Shoulder');
+      for (let v = 0; v < pos.length / 3; v++) {
+        const x = pos[v * 3] * s, y = pos[v * 3 + 1];
+        if (x <= x0 || y < m.axila - 0.03 * H) continue;
+        const t = Math.min(1, (x - x0) / Math.max(1e-6, x1 - x0));
+        const f = t * t * (3 - 2 * t);
+        const u = Math.min(1, Math.max(0, (y - (m.y + 0.02 * H)) / (0.055 * H)));
+        const a = 1 - 0.55 * u;
+        const w = new Map<number, number>();
+        for (let k = 0; k < 4; k++) {
+          const wk = sk.weight[v * 4 + k];
+          if (wk > 0) w.set(sk.index[v * 4 + k], (w.get(sk.index[v * 4 + k]) ?? 0) + wk * (1 - f));
+        }
+        w.set(iArm, (w.get(iArm) ?? 0) + f * a);
+        w.set(iSh, (w.get(iSh) ?? 0) + f * (1 - a));
+        const top = [...w.entries()].sort((p1, p2) => p2[1] - p1[1]).slice(0, 4);
+        const sum = top.reduce((acc, e) => acc + e[1], 0) || 1;
+        for (let k = 0; k < 4; k++) {
+          sk.index[v * 4 + k] = top[k] ? top[k][0] : 0;
+          sk.weight[v * 4 + k] = top[k] ? top[k][1] / sum : 0;
+        }
+      }
+    }
+    return sk;
+  };
+
+  // Lo que queda por fuera de las piernas (a la altura del brazo) no puede ir con ellas: con
+  // la mano colgando junto al muslo, el calor de los vóxeles pegaba el antebrazo y los
+  // brazaletes a la pierna (orco guerrero) y al alzar el brazo se quedaban abajo o se estiraban.
+  // Ese peso pasa al hueso del brazo más cercano de ese lado.
+  const piernas = new Set(['RightUpLeg', 'RightLeg', 'RightFoot', 'LeftUpLeg', 'LeftLeg', 'LeftFoot'].map(idx));
+  const segDist = (x: number, y: number, z: number, a: V3, b: V3) => {
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * ab[0] + (y - a[1]) * ab[1] + (z - a[2]) * ab[2]) / Math.max(1e-9, ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2)));
+    return (x - a[0] - t * ab[0]) ** 2 + (y - a[1] - t * ab[1]) ** 2 + (z - a[2] - t * ab[2]) ** 2;
+  };
+  const sinPiernasFuera = (pos: Float32Array, sk: { index: Uint16Array; weight: Float32Array }) => {
+    for (let v = 0; v < pos.length / 3; v++) {
+      const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+      if (Math.abs(x) <= rig.fuera || y < 0.3 * H) continue;
+      let wl = 0;
+      for (let k = 0; k < 4; k++) if (piernas.has(sk.index[v * 4 + k])) { wl += sk.weight[v * 4 + k]; sk.weight[v * 4 + k] = 0; }
+      if (wl === 0) continue;
+      const side = x < 0 ? 'Right' : 'Left';
+      let best = idx(side + 'ForeArm'), bd = Infinity;
+      for (const n of ['Arm', 'ForeArm', 'Hand']) {
+        const b = rig.bones[idx(side + n)];
+        const d = segDist(x, y, z, b.head, b.tail);
+        if (d < bd) { bd = d; best = idx(side + n); }
+      }
+      let k0 = -1;
+      for (let k = 0; k < 4; k++) if (sk.index[v * 4 + k] === best && sk.weight[v * 4 + k] > 0) k0 = k;
+      if (k0 < 0) for (let k = 0; k < 4; k++) if (sk.weight[v * 4 + k] === 0) { k0 = k; break; }
+      sk.index[v * 4 + k0] = best;
+      sk.weight[v * 4 + k0] += wl;
+    }
+    return sk;
+  };
+
   for (const p of parts) {
     const pos = p.geo.attributes.position.array as Float32Array;
     let skin: { index: Uint16Array; weight: Float32Array };
@@ -492,13 +625,14 @@ export async function rigHumanoidFromObject(
     } else if (armSideOf.has(p)) {
       skin = skinWith(armChain(armSideOf.get(p)!), pos, p.geo);
     } else if (bodyHeatSolver) {
-      skin = remapSubIndices(bodySubRig, bodyHeatSolver.samplePositions(pos));
+      skin = pegarAlBrazo(pos, remapSubIndices(bodySubRig, bodyHeatSolver.samplePositions(pos)));
     } else if (blocked.size > 0) {
-      skin = skinWith(bodyNames, pos);
+      skin = pegarAlBrazo(pos, skinWith(bodyNames, pos));
     } else {
       // índices del esqueleto del cuerpo = los primeros del esqueleto completo
       skin = computeSkinWeights3D(bodyRig, pos, H);
     }
+    if (!p.prop && !BACK_PART.test(p.name)) skin = sinPiernasFuera(pos, skin);
     p.geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skin.index, 4));
     p.geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skin.weight, 4));
     const sm = new THREE.SkinnedMesh(p.geo, p.mat);
