@@ -270,8 +270,12 @@ animaciones de armaduras, dentro de la app".
   `narcimarquez-eng/Armaduras-glb`) a un personaje animado como humanoide. **Coge la versión
   más reciente de todas las ramas**, no solo `main`: los aldeanos de la rama de noviembre
   (`personajes/aldeanos/*.glb`) traen 50 animaciones; las piezas de `main`, 14.
-- `scripts/mover_huesos.py` — mueve huesos de un GLB animado sin mover la malla (por ejemplo,
-  el hueso del brazo a lo alto de su pieza para que al alzarlo no se abra un hueco en el hombro).
+- `scripts/mover_huesos.py` — mueve huesos de un GLB animado sin mover la malla: pone hombro,
+  codo, ingle, rodilla y tobillo donde giran de verdad (verlos antes con
+  `repaso-personaje/scripts/ver_huesos.cjs`).
+- `scripts/repartir_pesos.py` — cambia a qué huesos va pegada una zona de la malla, por alturas o
+  hacia el brazo, con fundido para que no haya costura (hombrera y costado que siguen al brazo;
+  ejemplo `soldado2/pesos.json`). Después, volver a pasar las animaciones.
 - Cuadrúpedo con hoja de vistas **y mapa de profundidad**: volumen tallado con las siluetas y
   las profundidades (ejemplo y generador: `ciervo_felino/generar_forma.py`; lecciones).
 - `scripts/png_a_jpg_glb.py` — pasa a JPEG las imágenes PNG opacas de un GLB.

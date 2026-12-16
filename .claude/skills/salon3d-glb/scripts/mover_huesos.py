@@ -3,11 +3,16 @@
 Uso:
     python3 mover_huesos.py entrada.glb salida.glb Hueso=x,y,z [Hueso=x,y,z ...]
 
-x,y,z: posición nueva del hueso en el mundo (glTF: Y arriba, metros). Sirve para poner el
-giro de un hueso donde de verdad empieza su pieza: en un personaje con los brazos aparte y
-la parte alta del brazo dentro del cuerpo (bajo una capa o una hombrera), el brazo gira desde
-el hombro del esqueleto, por encima de la pieza, y al alzarlo se abre un hueco; con el hueso
-"LeftArm"/"RightArm" en lo alto de la pieza del brazo, gira desde ahí y no se separa.
+x,y,z: posición nueva del hueso en el mundo (glTF: Y arriba, metros). Sirve para poner cada
+articulación donde gira de verdad: el hombro (RightArm/LeftArm) en el centro de la bola del
+hombro, bajo la hombrera; el codo y la rodilla en el centro de su codera o rodillera; la
+ingle (UpLeg) sobre el centro de la pierna; el tobillo (Foot) en el centro de la bota.
+Mira antes dónde están con ../../repaso-personaje/scripts/ver_huesos.cjs.
+
+Ojo con el hombro: NO lo pongas en lo alto de la pieza suelta del brazo si esa pieza empieza
+en la axila (así se hizo al principio con los soldados y el brazo giraba desde la axila). Ponlo
+en su sitio y pega al hueso del brazo lo que tiene que seguirlo (hombrera, la parte del cuerpo
+que queda debajo, lo alto del brazo) con repartir_pesos.py; ejemplo soldado2/pesos.json.
 
 Cambia la posición local del hueso, la de sus hijos (que se quedan donde estaban) y su matriz
 de enlace inversa en todas las pieles. Solo para huesos sin giro en reposo (los del "Animar"

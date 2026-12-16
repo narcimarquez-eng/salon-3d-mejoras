@@ -1133,6 +1133,20 @@ Mira el script más parecido antes de empezar uno nuevo:
   - Para verlo: `SEGUIR=1 vistas_animacion.cjs` (la cámara sigue la cadera) y **como mucho unos 10
     fotogramas por llamada**: con 20 en fila (12 000 px) el lienzo pasa del máximo del navegador y
     los fotogramas salen descuadrados.
+- **Articulaciones en su sitio** (`soldado2/soldado2_articulaciones.jpg`, `soldado2_hombros.jpg`):
+  el usuario pidió ver dónde estaban. Con `ver_huesos.cjs` se vio que el hombro estaba en la
+  axila (y = 1,215; se había puesto "en lo alto de la pieza del brazo", que empieza ahí), las
+  ingles, rodillas y tobillos 3–5 cm hacia fuera y la rodilla 3 cm baja. Se midieron en la malla:
+  bola del hombro bajo la hombrera (±0,25; 1,42), centro de la pierna ±0,145–0,15, rodillera en
+  0,53, centro de la bota (±0,178; 0,10; −0,04). `mover_huesos.py` los puso ahí.
+  - Al subir el hombro, la hombrera tenía que seguir al brazo (iba 73 % a la clavícula): con
+    `repartir_pesos.py` pasó a RightArm por alturas (arriba 45 %, abajo 100 %).
+  - **Primer intento con hueco**: en pose T se abría un agujero bajo la hombrera porque la parte
+    del cuerpo que queda debajo (el casco del torso llega hasta x = −0,37) seguía en la clavícula.
+    Se arregló repartiéndola **por x** (`"eje": "x"`) con fundido: igual que antes en x = −0,20 y
+    todo brazo desde −0,27. Sin costura en TPose ni con el brazo en alto, a 0° y a 50°.
+  - Después: volver a pasar las animaciones (`IGUALAR=1`), la mezcla y la tela, en ese orden. La
+    tela usa las cápsulas de los huesos de la pierna, así que también se rehace.
 
 ## Soldado: versión principal
 

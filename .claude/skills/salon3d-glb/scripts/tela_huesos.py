@@ -108,6 +108,30 @@ class Glb:
         off = (bv.byteOffset or 0) + (a.byteOffset or 0)
         b = arr.tobytes(); self.blob[off:off + len(b)] = b
 
+    def leer_pesos(self, prim):
+        """articulaciones y pesos (0-1, suman 1) de una primitiva, sea cual sea su formato"""
+        J = self.leer(prim.attributes.JOINTS_0).astype(int)
+        W = self.leer(prim.attributes.WEIGHTS_0).astype(float)
+        ct = self.g.accessors[prim.attributes.WEIGHTS_0].componentType
+        if ct == 5123:
+            W /= 65535.0
+        elif ct == 5121:
+            W /= 255.0
+        return J, W / np.maximum(W.sum(1, keepdims=True), 1e-9)
+
+    def escribir_pesos(self, prim, J, W):
+        """escribe articulaciones y pesos en el mismo formato que tenían"""
+        ja = self.g.accessors[prim.attributes.JOINTS_0]; wa = self.g.accessors[prim.attributes.WEIGHTS_0]
+        assert J.max() < {5121: 256, 5123: 65536}[ja.componentType]
+        self.escribir(prim.attributes.JOINTS_0, J.astype({5121: np.uint8, 5123: np.uint16}[ja.componentType]))
+        if wa.componentType == 5126:
+            self.escribir(prim.attributes.WEIGHTS_0, W.astype(np.float32))
+        else:
+            tope = 65535 if wa.componentType == 5123 else 255
+            Wi = np.round(W * tope).astype(np.int64)
+            Wi[np.arange(len(Wi)), Wi.argmax(1)] += tope - Wi.sum(1)       # que sumen exacto
+            self.escribir(prim.attributes.WEIGHTS_0, Wi.astype(np.uint16 if tope == 65535 else np.uint8))
+
     def nuevo(self, arr, tipo, minmax=False):
         """añade un accesor float32 al final del buffer"""
         while len(self.blob) % 4:
@@ -279,9 +303,7 @@ def main():
     prim = g.meshes[nodo.mesh].primitives[0]
     skin = g.skins[nodo.skin]
     pos = glb.leer(prim.attributes.POSITION).astype(float)
-    J = glb.leer(prim.attributes.JOINTS_0).astype(int)
-    Wt = glb.leer(prim.attributes.WEIGHTS_0).astype(float)
-    assert g.accessors[prim.attributes.JOINTS_0].componentType == 5121 and g.accessors[prim.attributes.WEIGHTS_0].componentType == 5126
+    J, Wt = glb.leer_pesos(prim)
     # el GLB puede ser la malla tal cual en reposo (matriz de enlace inversa = traslación)
     ibm = glb.leer(skin.inverseBindMatrices).reshape(-1, 4, 4).transpose(0, 2, 1)
     nuevos_ibm = []
@@ -335,9 +357,7 @@ def main():
     Wn = np.take_along_axis(peso_total, orden, 1)
     Wn /= np.maximum(Wn.sum(1, keepdims=True), 1e-9)
     Jn = np.where(Wn > 0, orden, 0)
-    assert Jn.max() < 256
-    glb.escribir(prim.attributes.JOINTS_0, Jn.astype(np.uint8))
-    glb.escribir(prim.attributes.WEIGHTS_0, Wn.astype(np.float32))
+    glb.escribir_pesos(prim, Jn, Wn)
     todas = np.concatenate([ibm, np.array(nuevos_ibm)]).transpose(0, 2, 1).reshape(-1, 16)
     skin.inverseBindMatrices = glb.nuevo(todas, 'MAT4')
     print('vértices de tela', {p['nombre']: p['_vertices'] for p in cfg['panos']})

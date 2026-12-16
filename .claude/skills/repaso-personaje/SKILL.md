@@ -58,7 +58,7 @@ llanas qué ha mejorado, qué no y por qué.
    | Brazo pintado en el costado | texturizar los costados del torso con los perfiles de brazos alzados (pose T); en `mezclar_vistas.py`, `"cuerpo_fuera"` en los perfiles de brazo colgando y comprobar que `brazos.x_min` no toma por brazo piezas del cuerpo (placas de la cadera) |
    | Dos ojos o dos cejas en cada lado de la cara (tras mezclar vistas) | los rasgos del perfil caen en la mejilla: `"fuera_y"` en los perfiles de `vistas_mezcla.json`, solo en la franja de ojos y cejas y con entrada gradual (soldado2). Mirar la cara a 25° y 50° con zoom 8 |
    | Escalón o línea bajo la barbilla | el corte cabeza/tronco pasa por encima de la punta de la barbilla: pasar a la cabeza la piel unida a la cara bajo el corte (soldado2, `menton` en `generar_relieve.py`) |
-   | Brazo que se despega del hombro o antebrazo "suelto" al animar | el hueso del brazo está por encima de la pieza (bajo la hombrera): `salon3d-glb/scripts/mover_huesos.py` a lo alto de la pieza; mirar siempre `TPose:0` e `Idle:0` de cerca |
+   | Brazo que se despega del hombro o antebrazo "suelto" al animar | articulaciones fuera de sitio: verlas con `ver_huesos.cjs`, moverlas con `salon3d-glb/scripts/mover_huesos.py` (hombro en la bola del hombro, no en la axila) y pegar hombrera y costado al brazo con `repartir_pesos.py`; mirar siempre `TPose:0.5` y un brazo en alto de cerca, a 0° y 50° |
    | Pies como bloques cuadrados, sin punta, cantos en sierra | espinilla y pie aparte como relieve en el plano del **perfil** (Y-Z): ancho de cada fila sacado del frente y planta en superelipse entre talón y puntera (más afilada hacia la puntera), suela plana. Si el perfil muestra los dos pies, separar el cercano del lejano por la profundidad (cercano claro, lejano oscuro). Receta completa: `soldado/generar_relieve.py` (`pie_de`) y lecciones de salon3d-glb, apartado Soldado |
    | Cortes en sierra, islas y franjas en la piel (donde cambia de vista) | `salon3d-glb/scripts/mezclar_vistas.py`: textura propia mezclando las vistas que ven cada punto, con visibilidad; los perfiles de brazo levantado con `sin_brazos` |
    | Pieza que se estira al animar | nombrarla para la regla de huesos correcta (Brazo, Carcaj, Arco…) |
@@ -96,6 +96,9 @@ llanas qué ha mejorado, qué no y por qué.
   vista de la hoja de la que saca su piel (`"u0,u1,..." ancho_atlas`: cortes del atlas). Enseña
   dónde cambia de foto la piel: los cortes en sierra, las islas sueltas y las franjas de los
   costados. Ejemplo: `soldado2/soldado2_por_que_cortes.jpg`.
+- `scripts/ver_huesos.cjs` — dibuja el personaje medio transparente con sus articulaciones y
+  nombres, de frente y de lado (`ES=1` en castellano, para enseñárselo al usuario). Úsalo antes de
+  mover huesos y para el antes/después (ejemplo `soldado2/soldado2_articulaciones.jpg`).
 - `scripts/vistas_animacion.cjs` — fotografía un GLB animado en momentos de sus animaciones
   (`"Walk:0.25;Attack:0.5"`), sin pasar por la app.
 - Ejemplo de pies rehechos: `soldado/soldado_pies_antes_ahora.jpg`.
