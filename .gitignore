@@ -9,3 +9,4 @@ coverage/
 .aistudio/
 
 __pycache__/
+puente/malla_puente.npz
