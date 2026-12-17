@@ -1309,3 +1309,17 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   estirarse con los brazos. Escala buena para el atleta de 1,98 m: ancho 1,2, alto 1,067, fondo
   1,12 sobre el GLB del peto (hecho a 0,00075 m/px), abajo en y 1,09. Hombreras rígidas en
   LeftArm/RightArm: 0,92, 3 cm fuera, 5,5 cm arriba.
+
+## Guantelete del león (diciembre)
+
+- `guantelete/construir_guantelete.py` y `texturizar_guantelete.py`: copias del peto. El grosor sale
+  del lateral del meñique (el del pulgar lleva el ala delante y engordaba el puño); ese lateral
+  del pulgar se alinea por el borde de la palma. La hoja es de la mano DERECHA (dorso al frente,
+  pulgar a la derecha de la imagen); la izquierda es la misma en espejo.
+- La muñeca está donde empieza el cuero de la palma en la vista de la palma (fila 510), no en la
+  banda de runas del dorso: con la fila 620 salía el doble de grande.
+- En `peto/vestir_humano.cjs` (5.º argumento): con piel de antebrazo y mano. Se orienta midiendo
+  la mano del humano EN LA POSE DE UNIÓN de la piel (de `boneInverses`, no la pose actual):
+  dedos = de la muñeca al centro de la mano, dorso = perpendicular a la palma hacia fuera.
+  La mano desnuda se quita (triángulos con más de 0,5 de peso de la mano): sus dedos asomaban.
+- `guantelete/reducir_texturas.py` baja las imágenes a 1024 px (19,8 → 14,1 MB el personaje entero).

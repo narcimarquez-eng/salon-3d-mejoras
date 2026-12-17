@@ -64,6 +64,10 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
+  {id: 'caballero_makehuman_guanteletes', nombre: 'Humano MakeHuman con peto, hombreras y guanteletes del león', nota: 'El humano de MakeHuman de salon-3d con las tres piezas hechas desde hoja: peto y guanteletes con piel (se doblan con el tronco, el antebrazo y la mano; la mano desnuda se quita porque el guantelete la sustituye) y hombreras colgadas de los brazos. 61 animaciones; texturas a 1024 px',
+   quieto: '../guantelete/caballero_makehuman_guanteletes.glb', animado: '../guantelete/caballero_makehuman_guanteletes.glb'},
+  {id: 'guantelete_leon', nombre: 'Guantelete del león · por relieve', nota: 'Desde la hoja de 6 vistas: dorso (león y ala), palma de cuero, los dos laterales y el puño. Mapa de normales, oro, acero, correas y gemas que se iluminan. Es el de la mano derecha; el izquierdo es el mismo en espejo',
+   quieto: '../guantelete/guantelete_leon.glb', animado: '../guantelete/guantelete_leon.glb'},
   {id: 'caballero_makehuman', nombre: 'Humano MakeHuman con peto y hombreras del león', nota: 'Humano generado con el panel MakeHuman (MPFB2) de salon-3d, rig de 19 huesos, con sus 11 animaciones y las 50 de Armaduras-glb. Lleva el peto del león por relieve (con piel: se dobla con la cintura y el pecho) y las dos hombreras del león colgadas de los brazos',
    quieto: '../peto/caballero_makehuman.glb', animado: '../peto/caballero_makehuman.glb'},
   {id: 'peto_leon', nombre: 'Peto del león · por relieve', nota: 'Desde la hoja de 6 vistas: el frente da la forma con su profundidad, la espalda la cierra, el lateral da el grosor y abre las sisas. Mapa de normales, oro y acero que brillan, correas de cuero y gemas que se iluminan',
@@ -135,6 +139,8 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
+  'caballero_makehuman_guanteletes.glb': '/_blob/cf18afe075f352780a364622daac84b8',
+  'guantelete_leon.glb': '/_blob/530a995180ea4102930f3a44aef63fbe',
   'caballero_makehuman.glb': '/_blob/4409ea16f089b568af2a5f858e1d17d0',
   'peto_leon.glb': '/_blob/7d8ae9dfa3a7eeeaa9c37ea4614c4ff8',
   'caballero_leon.glb': '/_blob/d7c1bfa4d2e2e6a327c694800c12965b',
@@ -211,8 +217,8 @@ const matPeana = new THREE.MeshStandardMaterial({color: 0x15130f, roughness: 0.9
 const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
-  {sel: 'caballero_leon', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'caballero_makehuman', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'caballero_makehuman', modelo: null, mixer: null, peana: null, x: 0},
+  {sel: 'caballero_makehuman_guanteletes', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);

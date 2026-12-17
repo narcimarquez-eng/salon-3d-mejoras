@@ -1,4 +1,4 @@
-// node vestir_humano.cjs humano.glb salida.glb peto.glb hombrera.glb
+// node vestir_humano.cjs humano.glb salida.glb peto.glb hombrera.glb [guantelete.glb]
 // Viste a un humano MakeHuman de salon-3d (rig "salon" de 19 huesos, hecho con hacer_humano.cjs y
 // con las animaciones de Armaduras pasadas con pasar_animaciones.py) con el peto y las hombreras:
 // - Peto: malla con piel. Cada vértice copia los pesos del vértice del cuerpo más cercano, pero solo
@@ -8,9 +8,13 @@
 //   león hacia fuera e inclinadas con el brazo.
 // Variables: PETO="ancho,alto,fondo,y_abajo,z" (escalas sobre el GLB del peto, altura del borde de abajo y
 // desplazamiento adelante, m), HOMBRERA="escala,fuera,arriba,adelante", INCL (0-1), SIN_PETO=1,
-// SIN_HOMBRERAS=1. Necesita vite en marcha.
+// SIN_HOMBRERAS=1, GUANTE="x,y,z,largo,extra" (muñeca del guantelete en su GLB y largo de la muñeca a la
+// punta de los dedos, m; extra multiplica el tamaño), GIRO_G (retoque del dorso), SIN_GUANTES=1.
+// - Guanteletes: con piel (antebrazo y mano); se orientan midiendo la mano del humano: los dedos
+//   desde la muñeca al centro de la mano y el dorso perpendicular a la palma, hacia fuera.
+// Necesita vite en marcha.
 const { chromium } = require('playwright'); const fs = require('fs');
-const [, , humano, salida, peto = '', hombrera = ''] = process.argv;
+const [, , humano, salida, peto = '', hombrera = '', guante = ''] = process.argv;
 (async () => {
   const b = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
   const p = await b.newPage();
@@ -19,8 +23,9 @@ const [, , humano, salida, peto = '', hombrera = ''] = process.argv;
   const leer = f => f ? fs.readFileSync(f).toString('base64') : '';
   const env = {PETO: (process.env.PETO || '1.2,1.067,1.12,1.09,0.03').split(',').map(Number),
     HOM: (process.env.HOMBRERA || '0.85,0.06,0.03,0').split(',').map(Number),
-    INCL: Number(process.env.INCL || '0.45'), SIN_PETO: !!process.env.SIN_PETO, SIN_HOM: !!process.env.SIN_HOMBRERAS};
-  const out = await p.evaluate(async ([hB, pB, oB, env]) => {
+    INCL: Number(process.env.INCL || '0.45'), SIN_PETO: !!process.env.SIN_PETO, SIN_HOM: !!process.env.SIN_HOMBRERAS,
+    GUANTE: (process.env.GUANTE || '-0.01275,0.111,0,0.111,1.1').split(',').map(Number), GIRO_G: (process.env.GIRO_G || '0,0,0').split(',').map(Number), SIN_GUANTES: !!process.env.SIN_GUANTES};
+  const out = await p.evaluate(async ([hB, pB, oB, gB, env]) => {
     const THREE = await import('/node_modules/.vite/deps/three.js');
     const {GLTFLoader} = await import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js');
     const {GLTFExporter} = await import('/node_modules/three/examples/jsm/exporters/GLTFExporter.js');
@@ -31,33 +36,27 @@ const [, , humano, salida, peto = '', hombrera = ''] = process.argv;
     let cuerpo = null; esc.traverse(o => { if (o.isSkinnedMesh && o.name === 'Body') cuerpo = o; });
     const sk = cuerpo.skeleton;
     const huesoW = n => esc.getObjectByName(n).getWorldPosition(new THREE.Vector3());
-    // ---- peto con piel ----
-    if (pB && !env.SIN_PETO) {
-      const pg = await L.parseAsync(bin(pB), ''); let pm = null; pg.scene.traverse(o => { if (o.isMesh && !pm) pm = o; });
-      pg.scene.updateMatrixWorld(true);
-      const geo = pm.geometry.clone(); geo.applyMatrix4(pm.matrixWorld);
-      const [sx, sy, sz, yb, dz] = env.PETO;
-      geo.scale(sx, sy, sz); geo.translate(0, yb, dz);
-      // pesos: del vértice del cuerpo (en reposo) más cercano, solo huesos del tronco
-      const permit = new Set(['Hips', 'Spine', 'Chest', 'Neck', 'LeftShoulder', 'RightShoulder'].map(n => sk.bones.findIndex(bn => bn.name === n)));
+    // Malla con piel: cada vértice (ya en el mundo, en reposo) copia los pesos del vértice del
+    // cuerpo más cercano, quedándose solo con los huesos permitidos.
+    const conPiel = (geo, mat, nombres, nombre) => {
+      const permit = new Set(nombres.map(n => sk.bones.findIndex(bn => bn.name === n)));
       const bp = cuerpo.geometry.attributes.position, bi = cuerpo.geometry.attributes.skinIndex, bw = cuerpo.geometry.attributes.skinWeight;
       const mw = cuerpo.matrixWorld; const vv = new THREE.Vector3();
-      const cand = [];
+      const C = 0.03, grid = new Map(); const key = (a, b2, c) => a + ',' + b2 + ',' + c;
       for (let i = 0; i < bp.count; i++) {
         let w = 0; for (let k = 0; k < 4; k++) if (permit.has(bi.getComponent(i, k))) w += bw.getComponent(i, k);
-        if (w < 0.5) continue;                     // vértices de brazos, piernas y cabeza fuera
-        vv.fromBufferAttribute(bp, i).applyMatrix4(mw); cand.push([vv.x, vv.y, vv.z, i]);
+        if (w < 0.5) continue;                     // vértices de otras partes del cuerpo fuera
+        vv.fromBufferAttribute(bp, i).applyMatrix4(mw);
+        const k = key(Math.floor(vv.x / C), Math.floor(vv.y / C), Math.floor(vv.z / C));
+        if (!grid.has(k)) grid.set(k, []); grid.get(k).push([vv.x, vv.y, vv.z, i]);
       }
-      // rejilla para buscar el más cercano
-      const C = 0.05, grid = new Map(); const key = (a, b2, c) => a + ',' + b2 + ',' + c;
-      for (const c of cand) { const k = key(Math.floor(c[0] / C), Math.floor(c[1] / C), Math.floor(c[2] / C)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(c); }
       const pp = geo.attributes.position, n = pp.count;
       const sI = new Uint16Array(n * 4), sW = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) {
         const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i);
         let best = null, bd = 1e9;
-        for (let r = 1; r <= 6 && !best; r++) {
-          const gx = Math.floor(x / C), gy = Math.floor(y / C), gz = Math.floor(z / C);
+        const gx = Math.floor(x / C), gy = Math.floor(y / C), gz = Math.floor(z / C);
+        for (let r = 1; r <= 12 && !best; r++) {
           for (let a = -r; a <= r; a++) for (let b2 = -r; b2 <= r; b2++) for (let c = -r; c <= r; c++) {
             const l = grid.get(key(gx + a, gy + b2, gz + c)); if (!l) continue;
             for (const q of l) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2 + (q[2] - z) ** 2; if (d < bd) { bd = d; best = q; } }
@@ -69,12 +68,25 @@ const [, , humano, salida, peto = '', hombrera = ''] = process.argv;
       }
       geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(sI, 4));
       geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sW, 4));
-      const sm = new THREE.SkinnedMesh(geo, pm.material); sm.name = 'Peto_leon';
+      const sm = new THREE.SkinnedMesh(geo, mat); sm.name = nombre;
       cuerpo.parent.add(sm); sm.position.copy(cuerpo.position); sm.quaternion.copy(cuerpo.quaternion); sm.scale.copy(cuerpo.scale);
       sm.updateMatrixWorld(true);
       // la geometría está en el mundo: se deshace la matriz del padre para que quede igual
       geo.applyMatrix4(new THREE.Matrix4().copy(sm.matrixWorld).invert());
       sm.bind(sk, cuerpo.bindMatrix);
+      return sm;
+    };
+    const espejoX = g2 => { const c = g2.clone(); c.scale(-1, 1, 1); const ix = c.index.array;
+      for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+      c.index.needsUpdate = true; return c; };
+    // ---- peto con piel ----
+    if (pB && !env.SIN_PETO) {
+      const pg = await L.parseAsync(bin(pB), ''); let pm = null; pg.scene.traverse(o => { if (o.isMesh && !pm) pm = o; });
+      pg.scene.updateMatrixWorld(true);
+      const geo = pm.geometry.clone(); geo.applyMatrix4(pm.matrixWorld);
+      const [sx, sy, sz, yb, dz] = env.PETO;
+      geo.scale(sx, sy, sz); geo.translate(0, yb, dz);
+      const sm = conPiel(geo, pm.material, ['Hips', 'Spine', 'Chest', 'Neck', 'LeftShoulder', 'RightShoulder'], 'Peto_leon');
       geo.computeBoundingBox(); info.peto = [geo.boundingBox.min.toArray(), geo.boundingBox.max.toArray()].map(a => a.map(v => +v.toFixed(3)));
     }
     // ---- hombreras rígidas en los brazos ----
@@ -99,10 +111,60 @@ const [, , humano, salida, peto = '', hombrera = ''] = process.argv;
         info['incl_' + lado] = +(incl * 180 / Math.PI).toFixed(1); info['hombro_' + lado] = pos.toArray().map(v => +v.toFixed(3));
       }
     }
+    // ---- guanteletes con piel (antebrazo y mano) ----
+    if (gB && !env.SIN_GUANTES) {
+      const gg = await L.parseAsync(bin(gB), ''); let gm = null; gg.scene.traverse(o => { if (o.isMesh && !gm) gm = o; });
+      gg.scene.updateMatrixWorld(true);
+      const base = gm.geometry.clone(); base.applyMatrix4(gm.matrixWorld);
+      const [ax, ay, az, largo, extra] = env.GUANTE;     // muñeca en el GLB (m) y largo muñeca-punta
+      base.translate(-ax, -ay, -az);
+      const bp = cuerpo.geometry.attributes.position, bi = cuerpo.geometry.attributes.skinIndex, bw = cuerpo.geometry.attributes.skinWeight;
+      for (const [lado, sg] of [['Left', 1], ['Right', -1]]) {
+        const ih = sk.bones.findIndex(bn => bn.name === lado + 'Hand');
+        const pts = []; const vv = new THREE.Vector3();
+        for (let i = 0; i < bp.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (bi.getComponent(i, k) === ih) w += bw.getComponent(i, k);
+          if (w > 0.5) pts.push(vv.fromBufferAttribute(bp, i).applyMatrix4(cuerpo.matrixWorld).clone()); }
+        // muñeca en la pose de unión de la piel (la de los vértices), no en la pose actual
+        const mu = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[ih]).invert()).applyMatrix4(new THREE.Matrix4().copy(cuerpo.matrixWorld).multiply(new THREE.Matrix4().copy(cuerpo.bindMatrix).invert()));
+        info['muñeca_' + lado] = [mu.toArray().map(x => +x.toFixed(3)), huesoW(lado + 'Hand').toArray().map(x => +x.toFixed(3))]; const c = new THREE.Vector3(); pts.forEach(q => c.add(q)); c.divideScalar(pts.length);
+        const f = c.clone().sub(mu).normalize();
+        let lh = 0; pts.forEach(q => { lh = Math.max(lh, q.clone().sub(mu).dot(f)); });
+        // normal de la mano: el eje de menos variación (perpendicular a f), hacia fuera del cuerpo
+        const cov = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+        pts.forEach(q => { const d = q.clone().sub(c); d.sub(f.clone().multiplyScalar(d.dot(f))); const a2 = d.toArray();
+          for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) cov[r][k] += a2[r] * a2[k]; });
+        // el eje de más variación (sin f) es el ancho de la palma; la normal es f x ese eje
+        let v = new THREE.Vector3(1, 0.3, 0.2);
+        for (let it = 0; it < 60; it++) { const a2 = v.toArray(); v = new THREE.Vector3(...[0, 1, 2].map(r => cov[r][0] * a2[0] + cov[r][1] * a2[1] + cov[r][2] * a2[2])).normalize(); }
+        let nrm = new THREE.Vector3().crossVectors(f, v).normalize();
+        if (nrm.x * sg < 0) nrm.negate();
+        nrm.add(new THREE.Vector3(...env.GIRO_G).multiply(new THREE.Vector3(sg, 1, 1))).sub(f.clone().multiplyScalar(0)).normalize();
+        nrm.sub(f.clone().multiplyScalar(nrm.dot(f))).normalize();
+        const t = sg < 0 ? new THREE.Vector3().crossVectors(nrm, f) : new THREE.Vector3().crossVectors(f, nrm);
+        // derecha: +x -> pulgar, -y -> dedos, +z -> dorso. Izquierda: la pieza en espejo, -x -> pulgar
+        const ex = sg < 0 ? t.clone() : t.clone().negate();
+        const M = new THREE.Matrix4().makeBasis(ex, f.clone().negate(), nrm);
+        const s = lh / largo * extra;
+        const geo = (sg < 0 ? base.clone() : espejoX(base));
+        geo.applyMatrix4(new THREE.Matrix4().makeScale(s, s, s)); geo.applyMatrix4(M); geo.translate(mu.x, mu.y, mu.z);
+        conPiel(geo, gm.material, [lado + 'ForeArm', lado + 'Hand'], lado + 'Hand_Guantelete_leon');
+        info['mano_' + lado] = {largo: +lh.toFixed(3), escala: +s.toFixed(2), dedos: f.toArray().map(x => +x.toFixed(2)), dorso: nrm.toArray().map(x => +x.toFixed(2)), pulgar: t.toArray().map(x => +x.toFixed(2))};
+      }
+    }
+    // la mano desnuda queda dentro del guantelete y sus dedos asomaban: se quitan sus triángulos
+    if (gB && !env.SIN_GUANTES) {
+      const manos = new Set(['LeftHand', 'RightHand'].map(n => sk.bones.findIndex(bn => bn.name === n)));
+      const bi = cuerpo.geometry.attributes.skinIndex, bw = cuerpo.geometry.attributes.skinWeight;
+      const wm = i => { let w = 0; for (let k = 0; k < 4; k++) if (manos.has(bi.getComponent(i, k))) w += bw.getComponent(i, k); return w; };
+      const ix = cuerpo.geometry.index.array, quedan = [];
+      for (let i = 0; i < ix.length; i += 3) if (Math.max(wm(ix[i]), wm(ix[i + 1]), wm(ix[i + 2])) < 0.5) quedan.push(ix[i], ix[i + 1], ix[i + 2]);
+      info.triangulos_mano_quitados = (ix.length - quedan.length) / 3;
+      cuerpo.geometry.setIndex(quedan);
+    }
     const res = await new GLTFExporter().parseAsync(esc, {binary: true, animations: g.animations});
     let st = ''; const u = new Uint8Array(res); for (let i = 0; i < u.length; i += 0x8000) st += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
     return {info, glb: btoa(st)};
-  }, [leer(humano), leer(peto), leer(hombrera), env]);
+  }, [leer(humano), leer(peto), leer(hombrera), leer(guante), env]);
   fs.writeFileSync(salida, Buffer.from(out.glb, 'base64'));
   console.log(JSON.stringify(out.info));
   await b.close();
