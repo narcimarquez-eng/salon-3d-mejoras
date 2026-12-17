@@ -1244,3 +1244,26 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   las vistas donde está pegado a una pared (extremos) y en la planta (si no, sale pintado en la
   pared y como mancha azul en el suelo). Cristales azules de la hoja → textura emisiva.
 - `puente/ver_puente.cjs` fotografía un GLB quieto desde varios ángulos ("az:el:zoom").
+
+## Hombrera del león (pieza de armadura desde hoja de 6 vistas + normales) — `hombrera/`
+
+- Misma técnica que el puente, pero la pieza es redondeada y hueca:
+  `hombrera/construir_hombrera.py` añade la **profundidad de frente, espalda y lado** (la superficie
+  no puede estar más cerca de quien mira que lo que dice) y el **hueco con pared de grosor fijo**
+  (14 px) en la planta oscura de la vista de abajo. Hacer el hueco con la profundidad de abajo
+  atravesaba las paredes.
+- Calibración de la profundidad por fila: lo más cercano de la fila va al borde que da la silueta de
+  la otra vista, y el contorno de la vista a media profundidad. **Suavizar los anclajes a lo alto**
+  (si no, franjas) y **limitar lo que rebaja** (35 % del fondo; 18 % el lado, que es el más
+  incoherente). Profundidad muy suavizada (gaussiana 4): la forma grande sale de ahí y el detalle,
+  de las normales.
+- **Mapa de normales** (`texturizar_hombrera.py`): la normal de cada vista (R derecha, G arriba,
+  B hacia quien mira) se pasa al mundo, se mezcla como el color y se pasa al espacio tangente de la
+  malla (+X = +u, +Y = -v, convención glTF; three.js lo lee bien sin atributo TANGENT). Da el relieve
+  del león y de las runas sin triángulos.
+- **Elegir la foto con las normales de una copia muy alisada** (Taubin 60 vueltas): con las de la
+  malla con bultos cada trocito cogía una foto distinta (parches y dos leones a tres cuartos).
+  `P = 6` y el lateral no pinta la zona delantera del león (como `fuera_y` en las caras).
+- Límites vistos: la 3.ª vista de la hoja era el frente en espejo, no el otro lado (se usa el lado
+  en espejo) y la planta está dibujada medio de frente (pinta el león arriba: peso 0,5). De frente
+  y de espalda queda muy bien; los costados, peor.

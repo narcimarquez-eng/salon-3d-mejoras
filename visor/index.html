@@ -64,6 +64,8 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
+  {id: 'hombrera_leon', nombre: 'Hombrera del león (prueba de pieza de armadura)', nota: 'Desde su hoja de 6 vistas con profundidad, gris y normales: tallada con siluetas y profundidad, hueca por dentro, oro y acero que brillan, gemas y ojos del león que se iluminan y relieve fino con mapa de normales. Pieza suelta, aún sin colgar de un esqueleto',
+   quieto: '../hombrera/hombrera_leon.glb', animado: '../hombrera/hombrera_leon.glb'},
   {id: 'puente', nombre: 'Puente de piedra con torre (escenario)', nota: 'Desde su hoja de 6 vistas con profundidad: tres arcos apuntados, pilas con tajamares, balaustrada calada, torre con paso y almenas, gárgolas y cuatro faroles 3D. Cristales y faroles que brillan; unos 28 m de largo. Sin animaciones',
    quieto: '../puente/puente.glb', animado: '../puente/puente.glb'},
   {id: 'elfo_mago_mezcla', nombre: 'Elfo mago · fotos mezcladas · protagonista', nota: 'Hoja de vistas con bastón: color, profundidad, gris (rugosidad) y metálico; cara con un solo ojo y una sola oreja 3D por lado, sin línea en el cuello, oro y plata pulidos (brillan) y gemas brillantes, bastón con su dibujo y faldón de delante que se mueve como tela en las 61 animaciones',
@@ -123,6 +125,7 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
+  'hombrera_leon.glb': '/_blob/3e3fdfa406f44eaac5e2015d9e6b24fb',
   'puente.glb': '/_blob/45098eb2e49535be51385853e4f1da69',
   'elfo_mago.glb': '/_blob/b4ed55f19d5f07dfa613cffc2b636a79',
   'elfo_mago_animado.glb': '/_blob/9f90514c59257dc9244f3719955539ac',
@@ -193,7 +196,7 @@ const matPeana = new THREE.MeshStandardMaterial({color: 0x15130f, roughness: 0.9
 const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
-  {sel: 'puente', modelo: null, mixer: null, peana: null, x: 0},
+  {sel: 'hombrera_leon', modelo: null, mixer: null, peana: null, x: 0},
   {sel: 'ninguno', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
