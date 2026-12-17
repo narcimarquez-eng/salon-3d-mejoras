@@ -34,6 +34,14 @@ bajaba en el centro para llevarse la barbilla quedaba además un escalón en la 
 - Compruébalo con `vistas_cerca.cjs` a 0, 90, 150 y 180° a la altura 0,87 y zoom 5, y en
   animación desde atrás (`SEGUIR=1 ALT=0.85 ZOOM=4 ... 160`): sin línea, sin escalón y sin huecos.
 
+**Brillo del oro y la armadura: mira qué mapa hace de rugosidad.** El brillo sale de dos mapas:
+metálico (qué es metal) y rugosidad (pulido = brilla, rugoso = mate). Si la hoja trae una
+imagen "gris" que es **el mismo dibujo en blanco y negro**, no es rugosidad: el oro sale casi mate
+y la tela oscura más brillante que el oro. Sácala del metálico y del color con
+`hacer_rugosidad()` de `elfo_mago/preparar_texturas.py` (metal 0,22-0,40, gemas 0,12, piel 0,55,
+cuero 0,65, tela 0,75-0,85) y ponla en `vistas_mezcla.json` con `"rug_min": 0, "rug_k": 1`. Si
+el usuario da un mapa de rugosidad de verdad (soldado 2), úsalo tal cual.
+
 ## 2. Repaso
 
 Con la skill `repaso-personaje` (siluetas, pies, picos). Máximo 3 vueltas.

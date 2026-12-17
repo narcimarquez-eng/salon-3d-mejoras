@@ -1,13 +1,13 @@
 {
  "color": "fotos/hoja_limpia.png",
- "rugosidad": "fotos/gris_limpia.png",
+ "rugosidad": "fotos/rugosidad_limpia.png",
  "metalico": "fotos/metalico_limpia.png",
  "mascara": "fotos/hoja_limpia.png",
  "tam": 2048,
  "P": 4,
  "tolerancia": 0.015,
- "rug_min": 90,
- "rug_k": 0.65,
+ "rug_min": 0,
+ "rug_k": 1.0,
  "u_espada": [
   0.940500615510874,
   1.01

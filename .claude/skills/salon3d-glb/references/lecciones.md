@@ -1215,3 +1215,11 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   pared que la aplaste. Probado en victory, run, normal_slash, crouch y jump: sin huecos.
   Imagen: `elfo_mago/elfo_mago_linea_cuello_antes_ahora.jpg`. Solo vale para costuras entre
   piezas que no se separan al animar (cabeza/cuerpo); en brazos o piernas aparte se vería el hueco.
+- **Oro y armadura sin brillo (arreglado)**: la hoja del elfo trae "gris.png", que es el dibujo en
+  blanco y negro, no un mapa de rugosidad. Usado como rugosidad (90 + 0,65·gris) daba oro 0,69
+  (casi mate) y tela azul 0,58 (más brillante que el oro). Ahora `hacer_rugosidad()` en
+  `elfo_mago/preparar_texturas.py` la saca del mapa metálico y del color: metal pulido 0,22-0,40
+  (más rugoso en las líneas oscuras), gemas 0,12, piel 0,55, cuero 0,65, tela blanca y pelo 0,75,
+  tela de color 0,85. La plata del pecho y las hombreras da reflejos y las gemas brillan.
+  Imagen: `elfo_mago/elfo_mago_brillo_antes_ahora.jpg`. Para ver el brillo hace falta luz de
+  entorno (el visor y los scripts de captura usan `RoomEnvironment`).

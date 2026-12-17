@@ -7,7 +7,7 @@ Antes quita de las cuatro hojas los bastones dibujados junto a las vistas en pos
 columnas con la figura): quedan en *_limpia.png, que es lo que usan esta textura y la mezcla.
 
 - Color: el ALBEDO (sin luces ni brillos pintados; la app pone los suyos).
-- soldado_atlas_mr.jpg: verde = rugosidad, azul = metálico (como glTF), mismo encuadre.
+- elfo_mago_atlas_mr.jpg: verde = rugosidad (de hacer_rugosidad), azul = metálico (como glTF).
 - El contorno de cada figura (línea de tinta y antialias, 2 px) se cambia por el color de
   dentro y el color se estira por fuera del contorno, para que el fondo negro no manche
   los bordes de la malla.
@@ -52,6 +52,30 @@ def limpiar():
     print('bastones quitados:', int(quitar.sum()), 'px')
 
 
+def hacer_rugosidad():
+    """rugosidad_limpia.png: la hoja no trae rugosidad (gris.png es el mismo dibujo en blanco y
+    negro: con él el oro salía mate, 0,69, y la tela azul más brillante que el oro, 0,58). Se saca
+    del mapa metálico y del color: metal pulido 0,22-0,40 (más rugoso en las líneas oscuras),
+    gemas y cristales 0,12, piel 0,55, cuero 0,65, tela blanca y pelo 0,75, tela de color 0,85."""
+    c = np.asarray(Image.open('hoja_limpia.png').convert('RGBA')).astype(float)
+    r, g, b, al = c[..., 0], c[..., 1], c[..., 2], c[..., 3]
+    met = np.asarray(Image.open('metalico_limpia.png').convert('L')).astype(float) / 255
+    lum = 0.3 * r + 0.59 * g + 0.11 * b
+    sat = c[..., :3].max(2) - c[..., :3].min(2)
+    base = np.full(r.shape, 0.85)
+    base[sat < 30] = 0.75                                                   # tela blanca, pelo
+    base[(r > 190) & (r - b > 30) & (r - b < 100) & (g > 150) & (b > 110)] = 0.55   # piel
+    base[(r > g) & (g > b) & (lum < 110) & (sat > 25)] = 0.65                # cuero
+    metal = 0.22 + 0.18 * np.clip(1 - lum / 220, 0, 1)
+    rug = met * metal + (1 - met) * base
+    gema = (b > r + 60) & (b > 170) & (g > 110)
+    rug[gema] = 0.12
+    out = np.dstack([np.repeat((rug * 255).astype(np.uint8)[..., None], 3, 2), al.astype(np.uint8)])
+    Image.fromarray(out).save('rugosidad_limpia.png')
+    m = al > 128
+    print('rugosidad media %.2f; con metal (>0,5) %.2f; gemas %d px' % (rug[m].mean(), rug[m & (met > 0.5)].mean(), int((gema & m).sum())))
+
+
 def main():
     salida = sys.argv[1]
     limpiar()
@@ -65,8 +89,8 @@ def main():
         return a[iy, ix]
 
     alb = preparar('hoja_limpia.png')   # esta hoja no trae albedo: color de la imagen
-    # gris.png hace de rugosidad (claro = mate); mínimo 0,35
-    rug = (90 + 0.65 * preparar('gris_limpia.png')[..., 0].astype(float)).astype(np.uint8)
+    hacer_rugosidad()
+    rug = preparar('rugosidad_limpia.png')[..., 0]
     met = preparar('metalico_limpia.png')[..., 0]
     mr = np.stack([np.full_like(rug, 255), rug, met], -1)
 
