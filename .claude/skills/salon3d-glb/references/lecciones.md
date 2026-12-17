@@ -1267,3 +1267,10 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
 - Límites vistos: la 3.ª vista de la hoja era el frente en espejo, no el otro lado (se usa el lado
   en espejo) y la planta está dibujada medio de frente (pinta el león arriba: peso 0,5). De frente
   y de espalda queda muy bien; los costados, peor.
+- **Por relieve** (`hombrera/construir_relieve.py`, como los personajes): silueta del frente +
+  profundidad del frente delante y de la espalda (en espejo) detrás; el lateral solo da el grosor
+  y el centro de cada altura. Bordes redondeados: media pieza ≤ 1,3 × su distancia al contorno.
+  Sale **mejor de frente y de espalda** (cuernos finos y separados, contorno limpio, sin bultos);
+  los costados, parecidos. Maciza: el hueco con pared fija agujereaba las láminas, más finas en
+  relieve, y desde abajo ya se ve el hueco pintado. Para piezas que se ven sobre todo desde fuera,
+  mejor por relieve; tallar con siluetas, para cosas de bloque (puentes, torres).

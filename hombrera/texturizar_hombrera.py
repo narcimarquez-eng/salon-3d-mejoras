@@ -79,7 +79,7 @@ VISTAS = [
 ]
 
 # ---------------- malla ----------------
-d = np.load(os.path.join(AQUI, 'malla_hombrera.npz'))
+d = np.load(os.environ.get('MALLA', os.path.join(AQUI, 'malla_hombrera.npz')))
 m = trimesh.Trimesh(d['v'].astype(np.float64), d['f'], process=True)
 partes = m.split(only_watertight=False)
 m = trimesh.util.concatenate([q for q in partes if len(q.faces) > 80])

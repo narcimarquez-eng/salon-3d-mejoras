@@ -64,7 +64,9 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
-  {id: 'hombrera_leon', nombre: 'Hombrera del león (prueba de pieza de armadura)', nota: 'Desde su hoja de 6 vistas con profundidad, gris y normales: tallada con siluetas y profundidad, hueca por dentro, oro y acero que brillan, gemas y ojos del león que se iluminan y relieve fino con mapa de normales. Pieza suelta, aún sin colgar de un esqueleto',
+  {id: 'hombrera_leon_relieve', nombre: 'Hombrera del león · por relieve', nota: 'La misma hoja hecha como los personajes: el frente da la forma con su profundidad, la espalda la cierra y el lado solo da el grosor. Cuernos finos y contorno limpio; maciza (desde abajo se ve el hueco pintado). Con mapa de normales, oro y acero que brillan y gemas que se iluminan',
+   quieto: '../hombrera/hombrera_leon_relieve.glb', animado: '../hombrera/hombrera_leon_relieve.glb'},
+  {id: 'hombrera_leon', nombre: 'Hombrera del león · tallada con siluetas', nota: 'Desde su hoja de 6 vistas con profundidad, gris y normales: tallada con siluetas y profundidad, hueca por dentro, oro y acero que brillan, gemas y ojos del león que se iluminan y relieve fino con mapa de normales. Pieza suelta, aún sin colgar de un esqueleto',
    quieto: '../hombrera/hombrera_leon.glb', animado: '../hombrera/hombrera_leon.glb'},
   {id: 'puente', nombre: 'Puente de piedra con torre (escenario)', nota: 'Desde su hoja de 6 vistas con profundidad: tres arcos apuntados, pilas con tajamares, balaustrada calada, torre con paso y almenas, gárgolas y cuatro faroles 3D. Cristales y faroles que brillan; unos 28 m de largo. Sin animaciones',
    quieto: '../puente/puente.glb', animado: '../puente/puente.glb'},
@@ -125,6 +127,7 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
+  'hombrera_leon_relieve.glb': '/_blob/09ec543547bc2ab7424b6e3ab7fb9d23',
   'hombrera_leon.glb': '/_blob/3e3fdfa406f44eaac5e2015d9e6b24fb',
   'puente.glb': '/_blob/45098eb2e49535be51385853e4f1da69',
   'elfo_mago.glb': '/_blob/b4ed55f19d5f07dfa613cffc2b636a79',
@@ -197,7 +200,7 @@ const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
   {sel: 'hombrera_leon', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'ninguno', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'hombrera_leon_relieve', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);
