@@ -1323,3 +1323,23 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   dedos = de la muñeca al centro de la mano, dorso = perpendicular a la palma hacia fuera.
   La mano desnuda se quita (triángulos con más de 0,5 de peso de la mano): sus dedos asomaban.
 - `guantelete/reducir_texturas.py` baja las imágenes a 1024 px (19,8 → 14,1 MB el personaje entero).
+
+## Personaje de Armaduras-glb con solo la cota y las piezas del león (`cota/`)
+
+- **Sacar un personaje "desnudo con cota" de Armaduras-glb**: `cota/exportar_cota.cjs` abre el
+  Wardrobe Studio (`public/assets/aistudio/Parametric_Character_Outfitter___Wardrobe_Studio__10__fc55dc6c.html`
+  de la rama más reciente de Armaduras-glb) sirviéndolo desde el propio node, sin vite. Pone todas
+  las ranuras en su botón 0 («Sin …»), el arma con `#btn-unequip-weapon` (en `#slot-weapon` el
+  botón 0 es una espada, no «Sin arma»), la capa interna (`#slot-underlayer`) en el índice pedido
+  (2 = Cota de Malla Europea 4 en 1; 6, 8 y 9 son otras cotas) y exporta con «GLB ligero»
+  (`#btn-export-light-char-glb`, 50 animaciones). `CUERPO=hombre` (`#human-archetype-select`) y
+  `PELO=corto_guerrero` (`#hair-cut-buttons`): si no, el estudio sale al azar (salió una mujer de
+  melena).
+- **Piezas rígidas** con `cota/vestir_armaduras.cjs`: peto en `Torso`, hombreras en `UpperArm_L/R`
+  y guanteletes en `Wrist_L/R`, que sustituyen a las mallas de la mano (`Wrist_*`).
+- El pecho del cuerpo del estudio es abultado: el peto ajustado a la caja del torso quedaba hundido
+  hasta el león (solo se veía la tripa). Hace falta fondo ×1,4 de la caja del torso y 1,5 cm hacia
+  delante. Medidas finales: `PETO=1.05,0.58,1.4,-0.26,0.015` (ancho y fondo, veces los del torso;
+  alto, m; borde de abajo respecto a la pelvis, m; adelante, m). Hombreras `0.9,0.11,0.04,0` y
+  guantelete con escala 1,37 por la mano de 0,197 m.
+- Texturas a 1024 px con `guantelete/reducir_texturas.py`: de 19,8 a 14 MB.
