@@ -1343,3 +1343,19 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   alto, m; borde de abajo respecto a la pelvis, m; adelante, m). Hombreras `0.9,0.11,0.04,0` y
   guantelete con escala 1,37 por la mano de 0,197 m.
 - Texturas a 1024 px con `guantelete/reducir_texturas.py`: de 19,8 a 14 MB.
+- **La cota del estudio hincha el pecho y las piernas como un globo** (las mallas son las mismas que
+  las del cuerpo desnudo, con los vértices empujados hacia fuera; con cualquier tipo de cuerpo). Para
+  una cota ceñida: exporta dos veces, con la capa 0 (`sin_malla.glb`, piel) y con la 2
+  (`cota_studio.glb`). Después `COTA_DE=cota_studio.glb node cota/vestir_armaduras.cjs sin_malla.glb ...`
+  le pone el material de anillas a las mallas de piel de cuello, tronco, brazos y piernas y quita el
+  bañador. Con el cuerpo de verdad, el peto pide fondo ×1,15 (no ×1,4).
+- **Hombreras en su sitio**: `HOMBRERA=0.9,0.09,-0.03,0` (3 cm por debajo de la bola del hombro). Con
+  +0,04 quedaban por encima de la línea de los hombros.
+- **Musleras** (`muslera/`, hoja de 6 vistas como el peto): la pared que dibuja la hoja es muy gruesa
+  (agujero de 127 px en una pieza de 480). Al vaciarla se agujereaba y, ajustada al hueco, cada
+  muslera medía 50 cm de ancho, como una falda. Por eso se hace **maciza** (el muslo queda dentro y
+  las bocas de arriba y abajo se pintan oscuras) y se ajusta por fuera: `HUECO=0.144,0.114` (medio
+  ancho y medio fondo del cuerpo de la pieza, sin el ala) y `MUSLERA=1.25,0.85,-0.05,0,0.025`
+  (1,25 veces el muslo, 85 % de cadera a rodilla, 5 cm bajo la cadera, 2,5 cm hacia fuera). Va rígida
+  en `Thigh_L/R`, con el eje de la cadera a `Knee_L/R`. Es la izquierda (el ala a la derecha del
+  frente); la derecha va en espejo.

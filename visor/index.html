@@ -64,9 +64,11 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
-  {id: 'caballero_cota_leon', nombre: 'Personaje de Armaduras-glb con cota, peto, hombreras y guanteletes del león', nota: 'Hombre del Wardrobe Studio de Armaduras-glb sin armadura y con solo la Cota de Malla Europea 4 en 1. Encima lleva las tres piezas hechas desde hoja, rígidas como las piezas de Armaduras: el peto va con el tronco, las hombreras con los brazos y los guanteletes con las manos. 50 animaciones de Armaduras; texturas a 1024 px',
+  {id: 'caballero_cota_leon', nombre: 'Personaje de Armaduras-glb con cota, peto, hombreras, guanteletes y musleras del león', nota: 'Hombre del Wardrobe Studio de Armaduras-glb con la cota de malla 4 en 1 ceñida a su cuerpo (la del estudio hinchaba el pecho como un globo) y, encima, las cuatro piezas hechas desde hoja, rígidas como las de Armaduras: peto con el tronco, hombreras con los brazos (bajadas al hombro), guanteletes con las manos y musleras con los muslos. 50 animaciones; texturas a 1024 px',
    quieto: '../cota/caballero_cota_leon.glb', animado: '../cota/caballero_cota_leon.glb'},
-  {id: 'armaduras_solo_cota', nombre: 'Personaje de Armaduras-glb solo con la cota de malla', nota: 'El mismo hombre del Wardrobe Studio sin ninguna pieza de armadura, solo la Cota de Malla Europea 4 en 1 (el antes). 50 animaciones',
+  {id: 'muslera_leon', nombre: 'Muslera del león · por relieve', nota: 'Desde la hoja de 6 vistas (frente con el león y el ala, lateral, espalda con correas, arriba y abajo). Maciza: el muslo queda dentro y las bocas de arriba y abajo van oscuras. Es la izquierda; la derecha es la misma en espejo',
+   quieto: '../muslera/muslera_leon.glb', animado: '../muslera/muslera_leon.glb'},
+  {id: 'armaduras_solo_cota', nombre: 'Personaje de Armaduras-glb solo con la cota de malla', nota: 'El mismo hombre del Wardrobe Studio sin ninguna pieza de armadura, solo con la cota de malla 4 en 1 ceñida al cuerpo. 50 animaciones',
    quieto: '../cota/armaduras_solo_cota.glb', animado: '../cota/armaduras_solo_cota.glb'},
   {id: 'caballero_makehuman_guanteletes', nombre: 'Humano MakeHuman con peto, hombreras y guanteletes del león', nota: 'El humano de MakeHuman de salon-3d con las tres piezas hechas desde hoja: peto y guanteletes con piel (se doblan con el tronco, el antebrazo y la mano; la mano desnuda se quita porque el guantelete la sustituye) y hombreras colgadas de los brazos. 61 animaciones; texturas a 1024 px',
    quieto: '../guantelete/caballero_makehuman_guanteletes.glb', animado: '../guantelete/caballero_makehuman_guanteletes.glb'},
@@ -143,8 +145,9 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
-  'caballero_cota_leon.glb': '/_blob/0c8fb95274a76fe7d1a56cd8b4da20b2',
-  'armaduras_solo_cota.glb': '/_blob/94394258f3f64fd1602b22a38157f4eb',
+  'caballero_cota_leon.glb': '/_blob/34f3b2a9ee6bb3ff5b2b0a8a08df5212',
+  'armaduras_solo_cota.glb': '/_blob/bef3de33a0fe4feebd3adb707a30cb8b',
+  'muslera_leon.glb': '/_blob/b94283eb1cf0519e2fc7de3710a7f956',
   'caballero_makehuman_guanteletes.glb': '/_blob/cf18afe075f352780a364622daac84b8',
   'guantelete_leon.glb': '/_blob/530a995180ea4102930f3a44aef63fbe',
   'caballero_makehuman.glb': '/_blob/4409ea16f089b568af2a5f858e1d17d0',

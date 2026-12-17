@@ -1,4 +1,7 @@
-// node cota/vestir_armaduras.cjs base.glb salida.glb peto.glb hombrera.glb guantelete.glb
+// node cota/vestir_armaduras.cjs base.glb salida.glb peto.glb hombrera.glb guantelete.glb [muslera.glb]
+// COTA_DE=cota.glb: el base es el cuerpo desnudo del estudio y la cota de malla se le pone encima con el
+// material de anillas de ese otro GLB (el mismo personaje con la cota del estudio, que hincha el pecho
+// como un globo): las mallas de piel del tronco, brazos y piernas cogen ese material y el bañador se quita.
 // Viste un personaje de Armaduras-glb (mallas rígidas colgadas de huesos, sin piel) con las piezas del
 // león: el peto colgado de Torso, las hombreras de UpperArm_L/R y los guanteletes de Wrist_L/R (la
 // izquierda es la misma pieza en espejo). Todo rígido, como las piezas de la app de Armaduras.
@@ -6,9 +9,11 @@
 // borde de abajo respecto a la cadera, m; z: adelante, m), HOMBRERA="escala,fuera,arriba,adelante",
 // INCL (0-1), GUANTE="x,y,z,largo,extra" (muñeca en el GLB del guantelete y largo muñeca-punta),
 // MANOS (regex de mallas de la mano que se esconden dentro del guantelete), SIN_PETO, SIN_HOMBRERAS,
-// SIN_GUANTES, INFO=1. Necesita vite en marcha (usa el three.js del proyecto).
+// SIN_GUANTES, SIN_MUSLERAS, MUSLERA="holgura,largo,arriba,adelante,fuera" (holgura: veces el grosor del
+// muslo; largo: parte de cadera-rodilla que cubre; arriba: borde de arriba respecto a la cadera, m),
+// HUECO="rx,rz" (medio hueco de la muslera en su GLB, m), INFO=1. Necesita vite en marcha (usa el three.js del proyecto).
 const { chromium } = require('playwright'); const fs = require('fs');
-const [, , base, salida, peto = '', hombrera = '', guante = ''] = process.argv;
+const [, , base, salida, peto = '', hombrera = '', guante = '', muslera = ''] = process.argv;
 const num = (v, d) => (process.env[v] || d).split(',').map(Number);
 (async () => {
   const b = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
@@ -17,8 +22,9 @@ const num = (v, d) => (process.env[v] || d).split(',').map(Number);
   const leer = f => f ? fs.readFileSync(f).toString('base64') : '';
   const env = {PETO: num('PETO', '1.12,0.5,1.25,0.02,0.0'), HOM: num('HOMBRERA', '0.9,0.11,0.04,0'), INCL: Number(process.env.INCL || '0.6'),
     GUANTE: num('GUANTE', '-0.01395,0.144,0.0024,0.144,1.0'), MANOS: process.env.MANOS || '^Wrist_[LR]_',
-    SIN_PETO: !!process.env.SIN_PETO, SIN_HOM: !!process.env.SIN_HOMBRERAS, SIN_G: !!process.env.SIN_GUANTES, INFO: !!process.env.INFO};
-  const out = await p.evaluate(async ([baseB, pB, oB, gB, env]) => {
+    SIN_PETO: !!process.env.SIN_PETO, SIN_HOM: !!process.env.SIN_HOMBRERAS, SIN_G: !!process.env.SIN_GUANTES, SIN_M: !!process.env.SIN_MUSLERAS,
+    MUS: num('MUSLERA', '1.15,0.85,-0.06,0,0'), HUECO: num('HUECO', '0.0762,0.0642'), INFO: !!process.env.INFO};
+  const out = await p.evaluate(async ([baseB, pB, oB, gB, env, cB, mB]) => {
     const THREE = await import('/node_modules/.vite/deps/three.js');
     const {GLTFLoader} = await import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js');
     const {GLTFExporter} = await import('/node_modules/three/examples/jsm/exporters/GLTFExporter.js');
@@ -29,6 +35,16 @@ const num = (v, d) => (process.env[v] || d).split(',').map(Number);
     const caja = re => { const bb = new THREE.Box3(); esc.traverse(o => { if (o.isMesh && re.test(o.name)) bb.expandByObject(o); }); return bb; };
     const r3 = a => a.map(v => +v.toFixed(3));
     const info = {};
+    if (cB) {
+      const cg = await L.parseAsync(bin(cB), ''); let mc = null;
+      cg.scene.traverse(o => { if (o.isMesh && /^Torso_/.test(o.name) && o.material.metalness > 0.5) mc = o.material; });
+      const piel = /^(Torso|Neck|UpperArm_[LR]|Forearm_[LR]|Thigh_[LR]|Shin_[LR]|Ankle_[LR])_/; const fuera = []; let n = 0;
+      esc.traverse(o => { if (!o.isMesh || !piel.test(o.name)) return;
+        if (o.material.map) { o.material = mc; o.name = o.name.replace(/Material_\d+$/, 'Cota_de_malla'); n++; } else fuera.push(o); });
+      fuera.forEach(o => o.parent.remove(o));
+      info.cota = {mallas: n, quitadas: fuera.map(o => o.name)};
+      esc.updateMatrixWorld(true);
+    }
     if (env.INFO) { info.huesos = {}; ['Pelvis', 'Torso', 'Neck', 'Head', 'UpperArm_L', 'Elbow_L', 'Forearm_L', 'Wrist_L', 'Thigh_L'].forEach(n => info.huesos[n] = r3(W(n).toArray()));
       info.mallas = []; esc.traverse(o => { if (o.isMesh) { const bb = new THREE.Box3().setFromObject(o); info.mallas.push(o.name + ' ' + r3(bb.min.toArray()) + ' .. ' + r3(bb.max.toArray())); } }); }
     const pieza = async s => { const pg = await L.parseAsync(bin(s), ''); let m = null; pg.scene.traverse(o => { if (o.isMesh && !m) m = o; });
@@ -89,10 +105,34 @@ const num = (v, d) => (process.env[v] || d).split(',').map(Number);
         esc.getObjectByName('Wrist_' + lado).children.filter(o => o.isMesh && reM.test(o.name) && !/Guantelete/.test(o.name)).forEach(o => o.parent.remove(o));
       }
     }
+    // ---- musleras rígidas en Thigh: eje de la cadera a la rodilla, hueco ajustado al grosor del muslo ----
+    if (mB && !env.SIN_M) {
+      const [base, mat] = await pieza(mB); base.computeBoundingBox(); const mb = base.boundingBox;
+      const [holgura, largo, arriba, adel, fuera] = env.MUS;       // largo: parte del muslo que cubre
+      for (const [lado, sg] of [['L', 1], ['R', -1]]) {
+        const cad = W('Thigh_' + lado), rod = W('Knee_' + lado);
+        const eje = cad.clone().sub(rod); const lm = eje.length(); eje.normalize();
+        // grosor del muslo a un tercio de la cadera: media anchura en x de sus vértices
+        const yc = cad.y - lm * 0.35; const xs = [], zs = []; const v = new THREE.Vector3();
+        esc.getObjectByName('Thigh_' + lado).children.forEach(o => { if (!o.isMesh || /leon/.test(o.name)) return; const pa = o.geometry.attributes.position;
+          for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); if (Math.abs(v.y - yc) < 0.03) { xs.push(v.x); zs.push(v.z); } } });
+        const rx = (Math.max(...xs) - Math.min(...xs)) / 2, rz = (Math.max(...zs) - Math.min(...zs)) / 2;
+        const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cz = (Math.max(...zs) + Math.min(...zs)) / 2;
+        const sx = rx * holgura / env.HUECO[0], sz = rz * holgura / env.HUECO[1], sy = lm * largo / (mb.max.y - mb.min.y);
+        const geo = sg > 0 ? base.clone() : espejoX(base);
+        geo.translate(0, -mb.max.y, 0); geo.applyMatrix4(new THREE.Matrix4().makeScale(sx, sy, sz));
+        const ad = new THREE.Vector3(0, 0, 1); ad.sub(eje.clone().multiplyScalar(ad.dot(eje))).normalize();
+        const de = new THREE.Vector3().crossVectors(eje, ad);
+        geo.applyMatrix4(new THREE.Matrix4().makeBasis(de, eje, ad));
+        geo.translate(cx + sg * fuera, cad.y + arriba - (cad.y - yc) * 0 , cz + adel);
+        colgar(geo, mat, 'Thigh_' + lado + '_Muslera_leon', 'Thigh_' + lado);
+        info['muslo_' + lado] = {cadera: r3(cad.toArray()), rodilla: r3(rod.toArray()), r: r3([rx, rz]), escala: r3([sx, sy, sz])};
+      }
+    }
     const res = await new GLTFExporter().parseAsync(esc, {binary: true, animations: g.animations, onlyVisible: true});
     let s = ''; const u = new Uint8Array(res); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
     return {info, glb: btoa(s)};
-  }, [leer(base), leer(peto), leer(hombrera), leer(guante), env]);
+  }, [leer(base), leer(peto), leer(hombrera), leer(guante), env, leer(process.env.COTA_DE || ''), leer(muslera)]);
   fs.writeFileSync(salida, Buffer.from(out.glb, 'base64'));
   console.log(JSON.stringify(out.info, null, 1));
   await b.close();
