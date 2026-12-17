@@ -1223,3 +1223,24 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   tela de color 0,85. La plata del pecho y las hombreras da reflejos y las gemas brillan.
   Imagen: `elfo_mago/elfo_mago_brillo_antes_ahora.jpg`. Para ver el brillo hace falta luz de
   entorno (el visor y los scripts de captura usan `RoomEnvironment`).
+
+## Puente de piedra (escenario desde hoja de 6 vistas con profundidad) — `puente/`
+
+- Para un **escenario o edificio** (no un personaje) con lateral, extremos, planta y vista de abajo
+  no hace falta relieve ni la app: `puente/construir_puente.py` talla un bloque de vóxeles con las
+  **siluetas** (lateral = arcos y huecos de la balaustrada; extremo = paso bajo la torre; planta =
+  tajamares) como distancia con signo, rebaja la parte de arriba con la **profundidad de la planta**
+  y saca la malla con marching cubes + `fast_simplification` (~90 k triángulos). 10 s.
+- Las vistas de la hoja **no tienen la misma proporción entre sí** (el tablero mide 208 px en la
+  planta y 221 en el extremo; los tajamares 346 y 292): se casan por tramos, no con una escala.
+- La profundidad de 8 bits es ruidosa (el adoquinado da ±18 px de altura) y la de la planta no
+  sigue la subida del puente: la calzada se hace **paralela al pasamanos del lateral** (42 px por
+  debajo), no con la profundidad.
+- `puente/texturizar_puente.py`: atlas con xatlas y 6 vistas mezcladas (coseno³ + z-buffer con
+  puntos de la malla). Lo que ninguna vista ve (cara interior de los pretiles, paredes del paso)
+  coge la vista que mejor le da aunque esté tapada: la piedra de ese sitio por fuera. Aristas vivas
+  con `trimesh.graph.smooth_shade(angle=38°)`.
+- Lo que cuelga en el aire (faroles) no sale tallando: se modela aparte y se **tapa su dibujo** en
+  las vistas donde está pegado a una pared (extremos) y en la planta (si no, sale pintado en la
+  pared y como mancha azul en el suelo). Cristales azules de la hoja → textura emisiva.
+- `puente/ver_puente.cjs` fotografía un GLB quieto desde varios ángulos ("az:el:zoom").
