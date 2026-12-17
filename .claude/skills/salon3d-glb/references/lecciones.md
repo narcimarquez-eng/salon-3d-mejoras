@@ -1274,3 +1274,19 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   los costados, parecidos. Maciza: el hueco con pared fija agujereaba las láminas, más finas en
   relieve, y desde abajo ya se ve el hueco pintado. Para piezas que se ven sobre todo desde fuera,
   mejor por relieve; tallar con siluetas, para cosas de bloque (puentes, torres).
+
+## Caballero con la hombrera del león (diciembre)
+
+- Para poner una pieza hecha desde hoja (la hombrera) en un personaje de Armaduras-glb:
+  `hombrera/componer_caballero.cjs` (con vite en marcha). Carga `biker.glb` (cuerpo, esqueleto
+  y 50 animaciones, mallas rígidas colgadas de los huesos, sin piel), cuelga las piezas del
+  catálogo del hueso con el nombre del padre de cada malla, como la app de Armaduras, y añade
+  la hombrera con `attach` al hueso `UpperArm_L` y en espejo (geometría con z invertida y
+  triángulos dados la vuelta) a `UpperArm_R`. Exporta con GLTFExporter y las animaciones.
+- Orientación: la cara de la hoja ("frente", +z de la pieza) mira hacia fuera (±x); el lado de
+  la hoja queda hacia delante. Se inclina un 60 % de lo que baja el brazo en reposo (INCL).
+- Tamaño bueno con el set Soberano: ESCALA 0,9 (≈ 28 × 41 × 26 cm), POS 0,11,0,04,0. Con
+  menos tamaño queda dentro de la coraza (la del Soberano llega a x ±0,23).
+- Elige una coraza sin mallas en `UpperArm_*` (la 22 del Soberano), si no, se pisan.
+- GLTFExporter duplica imágenes y pasa la geometría cuantizada a float: junta las repetidas con
+  `hombrera/quitar_imagenes_repetidas.py` (14 → 12,4 MB).
