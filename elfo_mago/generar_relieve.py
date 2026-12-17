@@ -219,6 +219,12 @@ _lab, _n = ndi.label(_piel)
 menton = (_lab == _lab[FILA_CUELLO, int(CX)]) & (rows > FILA_CUELLO - 2) if _lab[FILA_CUELLO, int(CX)] else np.zeros_like(_piel)
 menton = ndi.binary_dilation(menton, iterations=3) & tronco & (rows > FILA_CUELLO - 2)
 print('# barbilla: filas', np.nonzero(menton)[0].min(), np.nonzero(menton)[0].max(), file=sys.stderr)
+# Con la costura sin pared (COSTURA_CUELLO) el corte puede ser recto aunque pase por la barbilla:
+# la punta de la barbilla sigue en el tronco con la misma superficie. Si la cabeza baja en el centro
+# para llevársela, su borde se ve en la nuca como un escalón
+SIN_MENTON = True
+if SIN_MENTON:
+    menton = np.zeros_like(menton)
 cabeza = tronco & ((rows <= FILA_CUELLO + 3) | menton)
 # Orejas aparte. En el frente salían como aletas planas a la profundidad del frente, y los perfiles
 # las dibujan 6-9 cm más atrás, encima del pelo: se veían dos orejas por lado (una en la aleta y otra
@@ -348,6 +354,13 @@ def lista(nombre, filas):
     return nombre + ' = [\n' + ''.join('  [' + ','.join(str(v) for v in f) + '],\n' for f in filas) + ']\n'
 s = lista('REL_CUERPO', cu) + lista('REL_BRAZO_D', brd) + lista('REL_BRAZO_I', br) + lista('REL_ESPADA', es)
 s += lista('REL_CABEZA', ca)
+# Costura cabeza/tronco: nodos que tienen las dos piezas (fila del corte). En ellos no se cierra el
+# borde (relieve(..., costura)): esa pared, al suavizar, dejaba una línea alrededor de la cabeza
+def _nodos(g):
+    return set(r * 10000 + f[1] + k * PASO for f in g for r in [f[0]] for k in range(f[2]))
+_cos = sorted(k for k in (_nodos(ca) & _nodos(cu)) if FILA_CUELLO - 5 <= k // 10000 <= FILA_CUELLO + 4)
+print('# costura cabeza/tronco: nodos', len(_cos), file=sys.stderr)
+s += 'COSTURA_CUELLO = [' + ','.join(str(k) for k in _cos) + ']\n'
 s += lista('REL_PIE_D', pid) + lista('REL_PIE_I', pii)
 s += lista('AJ_CUERPO', AJ[0]) + lista('AJ_PIE_D', AJ[1]) + lista('AJ_PIE_I', AJ[2])
 s += lista('AJ_BRAZO_I', AJ[3]) + lista('AJ_BRAZO_D', AJ[4]) + lista('AJ_CABEZA', AJ[5])

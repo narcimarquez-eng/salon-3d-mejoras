@@ -21,6 +21,19 @@ Coordenadas del GLB: y arriba, z delante, **la derecha del personaje en −x**.
 Con la skill `salon3d-glb` (hoja de vistas + profundidad → `generar_relieve.py` y script). Antes
 de dar el corte de la cabeza, mira dónde acaba de verdad la barbilla en la hoja.
 
+**Siempre, sin esperar a que lo diga el usuario: que no quede la línea alrededor de la cabeza a
+la altura de la barbilla.** Es la unión de la pieza de la cabeza con la del cuerpo: cada relieve
+cerraba su borde con una pared y, al suavizar, ese borde salía oscuro (la línea), y si la cabeza
+bajaba en el centro para llevarse la barbilla quedaba además un escalón en la nuca. Cómo se hace
+(ejemplo completo en `elfo_mago/`):
+- En `generar_relieve.py`, corte **recto** (`cabeza = tronco & (rows <= FILA_CUELLO + 3)`, sin
+  pasar la barbilla a la cabeza: `SIN_MENTON = True`) y la lista `COSTURA_CUELLO` con los nodos
+  que comparten las dos piezas en la fila del corte.
+- En el script, `relieve(..., costura=COSTURA_CUELLO)` para el cuerpo y para la cabeza (la
+  función `relieve` de `elfo_mago/cabecera_elfo.py`): ahí no se pone pared.
+- Compruébalo con `vistas_cerca.cjs` a 0, 90, 150 y 180° a la altura 0,87 y zoom 5, y en
+  animación desde atrás (`SEGUIR=1 ALT=0.85 ZOOM=4 ... 160`): sin línea, sin escalón y sin huecos.
+
 ## 2. Repaso
 
 Con la skill `repaso-personaje` (siluetas, pies, picos). Máximo 3 vueltas.

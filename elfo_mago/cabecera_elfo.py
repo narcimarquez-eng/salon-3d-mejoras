@@ -240,13 +240,21 @@ m_espada = material_foto("EL_Baston_Foto", [V_ESPADA], 0.4)
 # ==========================================
 # 2. RELIEVE CERRADO DESDE LA PROFUNDIDAD
 # ==========================================
-def relieve(nombre, filas, mat, paso, ajustes, pie=False):
+def relieve(nombre, filas, mat, paso, ajustes, pie=False, costura=None):
+    # costura: claves (fila * 10000 + columna) de los nodos que comparte con otra pieza (el corte
+    # cabeza/tronco a la altura de la barbilla). Ahí no se cierra el borde: esa pared, al suavizar,
+    # oscurecía el borde y salía una línea alrededor de la cabeza
     # pie=True: relieve en el plano del perfil derecho (columna -> Y); los valores son X
     # filas: [fila_px, col0_px, n, n valores delante (mm), n valores detrás (mm)]
     # ajustes: [fila_px, col_px, dx, dz] en décimas de píxel: lleva los nodos del borde
     # al contorno exacto de la foto
     ajx = {}
     ajz = {}
+    en_costura = {}
+    if costura is not None:
+        for k in costura:
+            en_costura[k] = 1
+    cos_v = {}
     for a in ajustes:
         ajx[a[0] * 10000 + a[1]] = a[2] * 0.1
         ajz[a[0] * 10000 + a[1]] = a[3] * 0.1
@@ -260,6 +268,7 @@ def relieve(nombre, filas, mat, paso, ajustes, pie=False):
             c = c0 + k * paso
             key = r * 10000 + c
             idx[key] = len(verts)
+            cos_v[len(verts)] = en_costura.get(key, 0)
             cx = c + ajx.get(key, 0.0)
             rz = r + ajz.get(key, 0.0)
             if pie:
@@ -315,7 +324,8 @@ def relieve(nombre, filas, mat, paso, ajustes, pie=False):
         if e[0] != e[1]:
             a = e[0]
             b = e[1]
-            caras.append((b, a, a + 1, b + 1))
+            if cos_v[a] == 0 or cos_v[b] == 0:
+                caras.append((b, a, a + 1, b + 1))
     return malla(nombre, verts, caras, mat)
 
 

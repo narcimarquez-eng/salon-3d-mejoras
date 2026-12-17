@@ -1,9 +1,9 @@
 
-relieve("EL_Cuerpo", REL_CUERPO, m_cuerpo, 4, AJ_CUERPO)
+relieve("EL_Cuerpo", REL_CUERPO, m_cuerpo, 4, AJ_CUERPO, False, COSTURA_CUELLO)
 # Grebas y botas aparte: forma del perfil (puntera, empeine, talón) y ancho del frente
 relieve("EL_Pie_D", REL_PIE_D, m_cabeza, 4, AJ_PIE_D, True)
 relieve("EL_Pie_I", REL_PIE_I, m_cabeza, 4, AJ_PIE_I, True)
-relieve("EL_Cabeza", REL_CABEZA, m_cabeza, 4, AJ_CABEZA)
+relieve("EL_Cabeza", REL_CABEZA, m_cabeza, 4, AJ_CABEZA, False, COSTURA_CUELLO)
 # Orejas aparte, donde las dibujan los perfiles (en el frente eran aletas planas más adelantadas)
 malla("EL_Oreja_I", OREJA_I_V, OREJA_I_C, m_cabeza)
 malla("EL_Oreja_D", OREJA_D_V, OREJA_D_C, m_cabeza)

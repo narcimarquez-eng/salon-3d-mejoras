@@ -1046,7 +1046,7 @@ Mira el script más parecido antes de empezar uno nuevo:
   vista más cercana en 3D. 20 s por GLB; atlas de 2048 px: 3,6 MB quieto y 4,7 MB animado.
 - La imagen realista que manda el usuario (2576 x 644) es la misma hoja que la de 4096 (encaja al
   escalar ×1,59): sirve de color alternativo con la misma forma y los mismos mapas.
-- **Línea al lado de la barbilla (arreglado)**: el corte de la cabeza (fila 205) pasaba por
+- **Línea al lado de la barbilla (arreglado; ahora se hace mejor con la costura sin pared, ver "Elfo mago")**: el corte de la cabeza (fila 205) pasaba por
   encima de la punta de la barbilla (que baja hasta la fila 214), así que esa punta quedaba en el
   relieve del tronco, plana y adelantada, como un escalón. Arreglo en `generar_relieve.py`: la
   zona de piel unida a la cara por debajo del corte (color de piel, componente conexa que pasa por
@@ -1202,3 +1202,16 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   suavizado (si no, sale en escalera). El perfil la tapa y ya no pinta el pelo de detrás.
   Ejemplo: `elfo_mago/elfo_mago_orejas_antes_ahora.jpg`. **Vale para cualquier oreja, cuerno o
   pieza que sobresalga del frente y vaya hacia atrás en el perfil.**
+- **Línea alrededor de la cabeza a la altura de la barbilla (arreglado; hacerlo SIEMPRE)**: la
+  pieza de la cabeza y la del cuerpo se tocan en la fila del corte (205), y `relieve()` cerraba
+  el borde de cada una con una pared entre la cara de delante y la de detrás. Al suavizar las
+  normales, la última fila de cada pieza cogía la normal de la pared (hacia abajo / hacia
+  arriba) y salía una raya oscura que daba la vuelta a la cabeza, muy visible en el pelo de la
+  nuca. Además, el arreglo de la barbilla del soldado 2 (pasar la barbilla a la cabeza) hacía
+  bajar la cabeza en el centro y dejaba un escalón en la nuca. Arreglo: corte recto
+  (`SIN_MENTON = True`) y `relieve(..., costura=COSTURA_CUELLO)`, que no pone pared entre los
+  nodos que tienen las dos piezas. Las dos superficies siguen una en la otra (misma profundidad,
+  mismo peso al animar) y la barbilla sale bien aunque quede en el cuerpo, porque ya no hay
+  pared que la aplaste. Probado en victory, run, normal_slash, crouch y jump: sin huecos.
+  Imagen: `elfo_mago/elfo_mago_linea_cuello_antes_ahora.jpg`. Solo vale para costuras entre
+  piezas que no se separan al animar (cabeza/cuerpo); en brazos o piernas aparte se vería el hueco.
