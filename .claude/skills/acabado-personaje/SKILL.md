@@ -101,6 +101,10 @@ usuario prefiere como principales. Borra después los `*_textura.jpg`. Ejemplo:
   colgando pon `"cuerpo_fuera"` en la franja de filas del brazo dibujado.
 - **`brazos.x_min`**: por encima de los centros de las placas de la cadera. Lístalos antes con
   `piezas_malla.py`.
+- **Orejas puntiagudas, cuernos y piezas que salen de la cabeza hacia atrás**: hazlas piezas
+  aparte con la silueta del perfil y quítalas del relieve de la cabeza (ejemplo
+  `elfo_mago/generar_relieve.py`, `oreja(...)`). Si no, sale una en la aleta del frente y otra
+  pintada en el pelo.
 - **Cara**: en los perfiles, `"fuera_y"` en la franja de ojos y cejas para que no salgan dos
   ojos por lado. Mírala a 25° y 50°.
 - **Espada**: `"deshacer"` + `"grosor"` para que la hoja coja su vista.

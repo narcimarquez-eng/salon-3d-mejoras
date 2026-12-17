@@ -1192,3 +1192,13 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   piernas): se probó con ±0,19, ±0,15 y ±0,07 m y en todos salía. Se deja siguiendo a las piernas.
 - Queda: las paredes del relieve entre el abrigo abierto y las piernas salen con rayas doradas
   estiradas vistas de lado (propio del relieve).
+- **Dos orejas por lado (arreglado)**: las orejas puntiagudas salían en el frente como aletas
+  planas, a la profundidad del frente, y los perfiles las dibujan 6–9 cm más atrás, encima del
+  pelo: se veía la oreja 3D y otra pintada en el pelo. Arreglo en `generar_relieve.py`: la piel
+  de las orejas que sobresale del pelo en el frente se quita de la cabeza, y cada oreja se hace
+  aparte (`OREJA_I_*`, `OREJA_D_*`; `malla("EL_Oreja_I", ...)`): una placa de 5 mm con la silueta
+  de su perfil (Y = columna del perfil, z = fila), abierta hacia fuera con x = 0,10 m en la base
+  (dentro del pelo) y 0,16 m en la punta (lo que mide en el frente). Rejilla de 1 px y el contorno
+  suavizado (si no, sale en escalera). El perfil la tapa y ya no pinta el pelo de detrás.
+  Ejemplo: `elfo_mago/elfo_mago_orejas_antes_ahora.jpg`. **Vale para cualquier oreja, cuerno o
+  pieza que sobresalga del frente y vaya hacia atrás en el perfil.**

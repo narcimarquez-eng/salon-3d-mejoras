@@ -220,6 +220,22 @@ menton = (_lab == _lab[FILA_CUELLO, int(CX)]) & (rows > FILA_CUELLO - 2) if _lab
 menton = ndi.binary_dilation(menton, iterations=3) & tronco & (rows > FILA_CUELLO - 2)
 print('# barbilla: filas', np.nonzero(menton)[0].min(), np.nonzero(menton)[0].max(), file=sys.stderr)
 cabeza = tronco & ((rows <= FILA_CUELLO + 3) | menton)
+# Orejas aparte. En el frente salían como aletas planas a la profundidad del frente, y los perfiles
+# las dibujan 6-9 cm más atrás, encima del pelo: se veían dos orejas por lado (una en la aleta y otra
+# pintada en el pelo). Se quitan de la cabeza y se hacen piezas propias (OREJA_*) con la forma del
+# perfil, colocadas donde las dibuja el perfil y abiertas hacia fuera lo que miden en el frente.
+_pielo = (_c[..., 0] > 150) & (_c[..., 0] - _c[..., 2] > 30) & (_c[..., 0] > _c[..., 1] + 8) & mask
+def orejas_de(c0, c1, r0=118, r1=190):
+    z = _pielo & (rows >= r0) & (rows <= r1) & (cols >= c0) & (cols < c1)
+    lab, n = ndi.label(z); out = np.zeros_like(z)
+    for i in range(1, n + 1):
+        if (lab == i).sum() > 30:
+            out |= ndi.binary_fill_holes(lab == i)
+    return out
+_or_fr = orejas_de(300, 362) | orejas_de(461, 520)
+cabeza = cabeza & ~(ndi.binary_dilation(_or_fr, iterations=2) & ((cols < 358) | (cols > 464)))
+XB_OREJA = 0.100     # |x| de la base (dentro de la cabeza: el pelo mide 0,108 a esa altura)
+XP_OREJA = 0.160     # |x| de la punta (frente: columnas 333 y 487 con el contorno)
 tronco = tronco & (rows >= FILA_CUELLO - 1) & (rows <= CORTE_PIE) & ~ndi.binary_erosion(menton, iterations=1)
 cu = rejilla(tronco, nodo, completa=completa, limite=EXT)
 
@@ -335,5 +351,67 @@ s += lista('REL_CABEZA', ca)
 s += lista('REL_PIE_D', pid) + lista('REL_PIE_I', pii)
 s += lista('AJ_CUERPO', AJ[0]) + lista('AJ_PIE_D', AJ[1]) + lista('AJ_PIE_I', AJ[2])
 s += lista('AJ_BRAZO_I', AJ[3]) + lista('AJ_BRAZO_D', AJ[4]) + lista('AJ_CABEZA', AJ[5])
+# --- Orejas: placa de 5 mm con la silueta del perfil (cada una de su perfil) ---
+def oreja(c0, c1, c_cen, signo_col, lado):
+    m = orejas_de(c0, c1, 118, 176)
+    m = ndi.binary_dilation(m, iterations=1) & mask & (rows <= 177)
+    ys, xs = np.nonzero(m)
+    Ys = signo_col * (xs - c_cen) * E
+    YB, YP = Ys.min(), Ys.max()
+    K = (XP_OREJA - XB_OREJA) / (YP - YB)
+    nrm = np.array([lado, -K * lado, 0.0]); nrm /= np.linalg.norm(nrm)   # cara de fuera
+    P = 1; idx = {}; V = []
+    def pos(r, c, k):
+        Y = signo_col * (c - c_cen) * E
+        p = np.array([lado * (XB_OREJA + (Y - YB) * K), Y, (SUELO - r) * E]) + k * 0.0025 * nrm
+        return [round(float(v), 4) for v in p]
+    r0, r1 = ys.min() - 1, ys.max() + 1; q0, q1 = xs.min() - 1, xs.max() + 1
+    dentro = lambda r, c: 0 <= r < H and 0 <= c < W and m[r, c]
+    quads = [(r, c) for r in range(r0, r1 + 1) for c in range(q0, q1 + 1)
+             if dentro(r, c) and dentro(r + P, c) and dentro(r, c + P) and dentro(r + P, c + P)]
+    aristas = {}
+    for r, c in quads:
+        esq = [(r, c), (r, c + P), (r + P, c + P), (r + P, c)]
+        for i in range(4):
+            e = tuple(sorted([esq[i], esq[(i + 1) % 4]]))
+            aristas.setdefault(e, []).append((r + P / 2, c + P / 2))
+    borde = [e for e, cen in aristas.items() if len(cen) == 1]
+    # contorno sin escalones: cada punto del borde se acerca a la media de sus vecinos del borde
+    uv = {}
+    for r, c in quads:
+        for q in [(r, c), (r, c + P), (r + P, c + P), (r + P, c)]:
+            uv[q] = np.array(q, float)
+    vec = {}
+    for p, q in borde:
+        vec.setdefault(p, []).append(q); vec.setdefault(q, []).append(p)
+    for _ in range(4):
+        nuevo = {}
+        for p, ns in vec.items():
+            if len(ns) == 2:
+                nuevo[p] = 0.5 * uv[p] + 0.25 * (uv[ns[0]] + uv[ns[1]])
+        uv.update(nuevo)
+    def vid(q, k):
+        if (q, k) not in idx:
+            idx[(q, k)] = len(V); V.append(pos(uv[q][0], uv[q][1], k))
+        return idx[(q, k)]
+    C = []
+    def orienta(f, quiere):
+        a, b, c = [np.array(V[i]) for i in f[:3]]
+        return f if np.dot(np.cross(b - a, c - a), quiere) >= 0 else f[::-1]
+    for r, c in quads:
+        esq = [(r, c), (r, c + P), (r + P, c + P), (r + P, c)]
+        C.append(tuple(orienta([vid(q, 1) for q in esq], nrm)))
+        C.append(tuple(orienta([vid(q, -1) for q in esq], -nrm)))
+    for p, q in borde:
+        cen = aristas[(p, q)][0]
+        f = [vid(p, 1), vid(q, 1), vid(q, -1), vid(p, -1)]
+        mid = (np.array(pos(*uv[p], 0)) + np.array(pos(*uv[q], 0))) / 2
+        fuera = mid - np.array(pos(cen[0], cen[1], 0))
+        C.append(tuple(orienta(f, fuera)))
+    print('# oreja', lado, 'Y', round(YB, 3), round(YP, 3), 'K', round(K, 3), 'vért', len(V), 'caras', len(C), file=sys.stderr)
+    return V, [list(f) for f in C]
+OI = oreja(990, 1060, CYI, 1, 1)          # izquierda (+x) desde el perfil izquierdo
+OD = oreja(1380, 1450, CYD, -1, -1)       # derecha (-x) desde el perfil derecho
+s += lista('OREJA_I_V', OI[0]) + lista('OREJA_I_C', OI[1]) + lista('OREJA_D_V', OD[0]) + lista('OREJA_D_C', OD[1])
 s += 'Y_MANO = %.3f\n' % yc
 open('datos.py', 'w').write(s)
