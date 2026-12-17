@@ -64,6 +64,10 @@ p{margin:0;color:var(--dim);font-size:14px}
 {
 // Modelos: rutas del repositorio (para abrirlo en local) y su copia subida a la página publicada
 const MODELOS = [
+  {id: 'caballero_makehuman', nombre: 'Humano MakeHuman con peto y hombreras del león', nota: 'Humano generado con el panel MakeHuman (MPFB2) de salon-3d, rig de 19 huesos, con sus 11 animaciones y las 50 de Armaduras-glb. Lleva el peto del león por relieve (con piel: se dobla con la cintura y el pecho) y las dos hombreras del león colgadas de los brazos',
+   quieto: '../peto/caballero_makehuman.glb', animado: '../peto/caballero_makehuman.glb'},
+  {id: 'peto_leon', nombre: 'Peto del león · por relieve', nota: 'Desde la hoja de 6 vistas: el frente da la forma con su profundidad, la espalda la cierra, el lateral da el grosor y abre las sisas. Mapa de normales, oro y acero que brillan, correas de cuero y gemas que se iluminan',
+   quieto: '../peto/peto_leon.glb', animado: '../peto/peto_leon.glb'},
   {id: 'caballero_leon', nombre: 'Caballero con la hombrera del león', nota: 'Caballero de Armaduras-glb (cuerpo base con sus 50 animaciones y el set Soberano: yelmo, coraza, guanteletes, fajín, escarcelas, musleras, rodilleras, escarpes y mandoble) con la hombrera del león por relieve en los dos hombros, colgada del hueso del brazo: se mueve con él en todas las animaciones',
    quieto: '../hombrera/caballero_leon.glb', animado: '../hombrera/caballero_leon.glb'},
   {id: 'caballero_soberano', nombre: 'Caballero Soberano (hombreras originales)', nota: 'El mismo caballero con las hombreras del set Soberano de Armaduras-glb, para comparar',
@@ -131,6 +135,8 @@ const MODELOS = [
   {id: 'ninguno', nombre: 'Ninguno', nota: '', quieto: null, animado: null}
 ];
 const BLOB = {
+  'caballero_makehuman.glb': '/_blob/4409ea16f089b568af2a5f858e1d17d0',
+  'peto_leon.glb': '/_blob/7d8ae9dfa3a7eeeaa9c37ea4614c4ff8',
   'caballero_leon.glb': '/_blob/d7c1bfa4d2e2e6a327c694800c12965b',
   'caballero_soberano.glb': '/_blob/db67d59cde2595e761493304ef2b5eb3',
   'hombrera_leon_relieve.glb': '/_blob/09ec543547bc2ab7424b6e3ab7fb9d23',
@@ -205,8 +211,8 @@ const matPeana = new THREE.MeshStandardMaterial({color: 0x15130f, roughness: 0.9
 const loader = new THREE.GLTFLoader();
 const cache = {}, ajustes = {};
 const lados = [
-  {sel: 'caballero_soberano', modelo: null, mixer: null, peana: null, x: 0},
-  {sel: 'caballero_leon', modelo: null, mixer: null, peana: null, x: 0}
+  {sel: 'caballero_leon', modelo: null, mixer: null, peana: null, x: 0},
+  {sel: 'caballero_makehuman', modelo: null, mixer: null, peana: null, x: 0}
 ];
 for (const l of lados) {
   l.peana = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.06, 64), matPeana);

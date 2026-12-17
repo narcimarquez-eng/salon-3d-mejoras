@@ -1290,3 +1290,22 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
 - Elige una coraza sin mallas en `UpperArm_*` (la 22 del Soberano), si no, se pisan.
 - GLTFExporter duplica imágenes y pasa la geometría cuantizada a float: junta las repetidas con
   `hombrera/quitar_imagenes_repetidas.py` (14 → 12,4 MB).
+
+## Peto del león y humano MakeHuman (diciembre)
+
+- Humano MakeHuman sin el CLI de Python (no tiene playwright de Python): `peto/hacer_humano.cjs`
+  llama a `window.salon3d.createHuman(params)` y a `exportGLB({preset:'completo'})`. Usa
+  `rigType: 'salon'` (19 huesos sin giro en reposo y 11 animaciones): así se le pueden pasar las 50
+  de Armaduras con `IGUALAR=1 PREFIJO=armadura_ pasar_animaciones.py humano.glb biker.glb sal.glb 1`.
+  El rig `mixamo` sale sin animaciones y `pasar_animaciones.py` no lo entiende.
+- Peto por relieve (`peto/construir_peto.py`): como la hombrera, pero el lateral de esta hoja mira a
+  la izquierda (delante = izquierda) y su agujero de la sisa se vacía AXILA px desde el costado.
+  Con `CAP` 2,2 el tronco sale lleno en los costados (con 1,3 salía como una lente y el pecho del
+  humano lo atravesaba).
+- Textura: los laterales no pintan la zona del león del pecho (salía un segundo león de perfil) y el
+  interior de las sisas va oscuro, como forro.
+- Vestir (`peto/vestir_humano.cjs`): el peto va con piel; cada vértice copia los pesos del vértice
+  del cuerpo más cercano, solo de Hips, Spine, Chest, Neck y hombros: se dobla con la cintura sin
+  estirarse con los brazos. Escala buena para el atleta de 1,98 m: ancho 1,2, alto 1,067, fondo
+  1,12 sobre el GLB del peto (hecho a 0,00075 m/px), abajo en y 1,09. Hombreras rígidas en
+  LeftArm/RightArm: 0,92, 3 cm fuera, 5,5 cm arriba.
