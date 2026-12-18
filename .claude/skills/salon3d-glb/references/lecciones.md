@@ -1484,3 +1484,19 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   de la hoja el "detalle" incluye la curva de la mejilla, que la malla ya tiene. Se quita con la caja
   `"normales_sin": "x0,x1,y0,y1,z0,z1"` (m del script) en la franja de la cara. Fuerza final 3,5,
   sigma 10. La espalda metálica sale algo plateada con normales (refleja más cielo); es el metal.
+- **Imagen realista con otra disposición** (5 paneles: frente, 3/4, perfil, 3/4 espalda, espalda):
+  `guerrero_leon/real_a_hoja.py` la pasa a la disposición de la hoja (`fotos/real_hoja.png`): escala y
+  centra cada panel por la silueta y ajusta el detalle con flujo óptico (DIS de OpenCV,
+  `pip install opencv-python-headless`), suavizado; el perfil izquierdo es el derecho en espejo y las
+  vistas T se quedan con la hoja con el color llevado al de la foto. Luego es el 4.º argumento de
+  `mezclar_vistas.py` (versiones `_real`). Las dos imágenes salían del mismo diseño: siluetas a pocos
+  px y el león del peto y la cara caen en su sitio. La foto tenía 1270 px de alto contra 993: más detalle.
+- **Oro brillante**: `scripts/oro_brillante.py entrada.glb salida.glb [mascara.png]` busca el oro por
+  el tono (32-60°, saturado; la piel queda fuera) y lo pone más dorado, metálico 1 y rugosidad 0,22.
+  Va al final, sobre cada GLB de mezcla (+0,5 MB).
+- **Cuello, clavículas, hombros y cabeza** (el "Animar" los dejó mal con el cuello alto de la armadura):
+  clavículas por encima del cuello a la altura de la barbilla, hombros encima de la hombrera y la
+  cabeza 3 cm atrasada. Se movieron con `mover_huesos.py` antes de `IGUALAR`: Neck 0,1.545,-0.015
+  (base del cuello), Head 0,1.600,-0.010 (lo alto del cuello, bajo la oreja), Shoulder ±0.045,1.525
+  (debajo del cuello), Arm ±0.265,1.485,0 (bola del hombro, en el eje del brazo). Para decidirlo
+  ayuda pintar los huesos sobre la hoja (frente y perfil) en vez de sobre el modelo.
