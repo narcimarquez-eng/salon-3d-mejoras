@@ -10,6 +10,7 @@ reducción de triángulos. Escribe cabeza.glb en las coordenadas del GLB quieto 
 
 Uso (desde guerrero_leon/cabeza): python3 generar_cabeza.py [paso_px=3] [triangulos=60000] [fila_corte=950]
 """
+import os
 import sys
 import numpy as np
 from PIL import Image
@@ -38,9 +39,24 @@ Z0 = 0.000424              # z = Z0 - Y*K
 
 al = np.asarray(Image.open('fotos/color.webp'))[..., 3] > 128
 al = ndi.binary_fill_holes(ndi.binary_opening(al, iterations=2))
-dep = np.asarray(Image.open('fotos/profundidad.png').convert('RGB')).astype(float).mean(2)
-dep = ndi.median_filter(dep, 5)
+# El gris tiene 8 bits y cada nivel son ~3 px de fondo: en las zonas de poca pendiente (lados de la
+# cabeza, mejillas) cada nivel es una meseta ancha y la talla salía en terrazas (rayas horizontales).
+# Se rehace cada meseta como rampa (desescalonar.py) y luego un alisado suave solo con lo de dentro.
+from desescalonar import desescalonar
+_m = np.asarray(Image.open('fotos/color.webp'))[..., 3] > 128
+dep = desescalonar(np.asarray(Image.open('fotos/profundidad.png').convert('L')).astype(float), _m)
+# Además el gris trae el grano de la piel y los mechones del pelo, y cada nivel son ~3,4 px de fondo:
+# 3-5 niveles de mechón eran 10-15 px de surco y salían como rayas. Se talla con la forma grande
+# (alisado SIG_FORMA) y solo una parte (DETALLE) de lo fino; el resto lo da el mapa de normales.
+SIG_DEP, SIG_FORMA, DETALLE = 1.5, 6.0, 0.5
+_mf = _m.astype(float)
+def _lisa(a, sg):
+    return ndi.gaussian_filter(a * _mf, sg) / np.maximum(ndi.gaussian_filter(_mf, sg), 1e-3)
+_fino = _lisa(dep, SIG_DEP); _forma = _lisa(dep, SIG_FORMA)
+dep = _forma + DETALLE * (_fino - _forma)
 H, W = al.shape
+# distancia con signo a la silueta (px, positiva dentro): da una superficie continua, sin escalones
+SD = (ndi.distance_transform_edt(al) - ndi.distance_transform_edt(~al)).astype(np.float32)
 
 
 def cal(c0, c1, extremo, cerca_mayor=True):
@@ -91,9 +107,22 @@ def suaviza(a, n=9):
     b = a.copy(); ok = np.isfinite(a)
     b[ok] = ndi.uniform_filter1d(ndi.median_filter(a[ok], n), 5)
     return b
-GB, GD, GI = suaviza(GB), suaviza(GD), suaviza(GI)
-# el borde del pelo en los perfiles es dentado (mechones): también se suaviza para anclar
-Yd_hiS, X_loS, X_hiS = suaviza(Yd_hi), suaviza(X_lo), suaviza(X_hi)
+# Ancla de cada fila: la superficie que ve una vista es sup = OFF[r] - sg*A*gris, con
+# OFF[r] = extremo[r] + sg*A*G[r]. OFF salta un poco de fila a fila (ruido del gris y del borde dentado
+# del pelo) y esos saltos eran las rayas horizontales de la cara: se alisa OFF a lo alto.
+SIG_FILAS = 15.0     # bordes de silueta (superelipse)
+SIG_ANCLA = float(os.environ.get('SIG_ANCLA', 35))   # ancla: el punto más cercano de cada fila cambia (oreja, pelo, corona)
+def ancla(G, ext, sg):
+    o = ext + sg * A * G; ok = np.isfinite(o); b = np.full(H, np.nan)
+    rr = np.where(ok)[0]
+    v = ndi.median_filter(o[ok], 7)
+    b[ok] = ndi.gaussian_filter1d(v, SIG_ANCLA, mode='nearest')
+    return b
+def lisa(a):
+    b = np.full(H, np.nan); ok = np.isfinite(a)
+    b[ok] = ndi.gaussian_filter1d(ndi.median_filter(a[ok], 7), SIG_FILAS, mode='nearest'); return b
+SX_lo, SX_hi, SY_lo, SY_hi = lisa(X_lo), lisa(X_hi), lisa(Yd_lo), lisa(Yd_hi)
+OFF = {'F': ancla(GF, Yd_lo, 1), 'B': ancla(GB, Yd_hi, -1), 'D': ancla(GD, X_lo, 1), 'I': ancla(GI, X_hi, -1)}
 
 # rejilla en px de la hoja de cabeza
 xs = np.arange(-275, 276, V, dtype=float)
@@ -101,39 +130,42 @@ ys = np.arange(-400, 221, V, dtype=float)
 rs = np.arange(50, CORTE, V, dtype=float)
 Xg, Yg = np.meshgrid(xs, ys, indexing='ij')           # (nx, ny)
 MARG = 4.0                                            # px de margen a la profundidad
-occ = np.zeros((len(xs), len(ys), len(rs)), np.float32)
+occ = np.zeros((len(xs), len(ys), len(rs)), np.float32)   # campo: px dentro (+) / fuera (-)
 mi = ndi.binary_erosion(al, iterations=2)
 for k, r in enumerate(rs):
     r = int(r)
     cf = np.round(CX + Xg).astype(int); cb = np.round(CB - Xg).astype(int)
     cd = np.round(CYD - Yg).astype(int); ci = np.round(CYI + Yg).astype(int)
-    ok = al[r, np.clip(cf, 0, W - 1)] & al[r, np.clip(cb, 0, W - 1)] & al[r, np.clip(cd, 0, W - 1)] & al[r, np.clip(ci, 0, W - 1)]
-    ok &= (cf >= F0) & (cf < F1) & (cb >= B0) & (cb < B1) & (cd >= D0) & (cd < D1) & (ci >= I0) & (ci < I1)
+    f = np.full(Xg.shape, 50.0, np.float32)
+    for col, c0, c1 in ((cf, F0, F1), (cb, B0, B1), (cd, D0, D1), (ci, I0, I1)):
+        v = SD[r, np.clip(col, 0, W - 1)]
+        f = np.minimum(f, np.where((col >= c0) & (col < c1), v, -50))
     # profundidad (solo lejos del borde, donde es fiable): no por delante de lo que ve cada vista
-    for col, c0, c1, G, ext, eje, sg in ((cf, F0, F1, GF, Yd_lo, Yg, 1), (cb, B0, B1, GB, Yd_hiS, Yg, -1),
-                                         (cd, D0, D1, GD, X_loS, Xg, 1), (ci, I0, I1, GI, X_hiS, Xg, -1)):
-        if not (np.isfinite(G[r]) and np.isfinite(ext[r])):
+    for col, c0, c1, o, eje, sg in ((cf, F0, F1, OFF['F'], Yg, 1), (cb, B0, B1, OFF['B'], Yg, -1),
+                                    (cd, D0, D1, OFF['D'], Xg, 1), (ci, I0, I1, OFF['I'], Xg, -1)):
+        if not np.isfinite(o[r]):
             continue
         cc = np.clip(col, 0, W - 1)
         g = dep[r, cc]; u = mi[r, cc] & (col >= c0) & (col < c1)
-        sup = ext[r] + sg * A * (G[r] - g)          # superficie que ve la vista
-        ok &= ~u | (sg * (eje - sup) >= -MARG)
+        sup = o[r] - sg * A * g                     # superficie que ve la vista
+        f = np.minimum(f, np.where(u, sg * (eje - sup) + MARG, 50))
     # la mitad de atrás, además, redondeada (superelipse en la caja de las siluetas de la fila):
     # la talla con cuatro vistas deja esquinas en la nuca
     if np.isfinite(Yd_lo[r]) and np.isfinite(X_lo[r]):
-        ym = (Yd_lo[r] + Yd_hi[r]) / 2; ay = max((Yd_hi[r] - Yd_lo[r]) / 2, 1)
-        xm = (X_lo[r] + X_hi[r]) / 2; ax = max((X_hi[r] - X_lo[r]) / 2, 1)
+        ym = (SY_lo[r] + SY_hi[r]) / 2; ay = max((SY_hi[r] - SY_lo[r]) / 2, 1)
+        xm = (SX_lo[r] + SX_hi[r]) / 2; ax = max((SX_hi[r] - SX_lo[r]) / 2, 1)
         if ax > 60 and ay > 60:          # solo la cabeza; las puntas de la corona no
             q = (np.abs(Xg - xm) / ax) ** NSE + (np.clip(Yg - ym, 0, None) / ay) ** NSE
-            ok &= q <= 1
-    occ[:, :, k] = ok
-print('vóxeles sólidos', int(occ.sum()))
+            if os.environ.get('SIN_SE') != '1':
+                f = np.minimum(f, (1 - q ** (1 / NSE)) * min(ax, ay))
+    occ[:, :, k] = np.clip(f, -8, 8)
+print('vóxeles sólidos', int((occ > 0).sum()))
 lab, n = ndi.label(occ > 0)
 if n > 1:
-    sz = ndi.sum(occ > 0, lab, range(1, n + 1)); occ = (lab == np.argmax(sz) + 1).astype(np.float32)
-occ = ndi.gaussian_filter(occ, (0.9, 0.9, 1.4))
-occ = np.pad(occ, 1)
-vt, fc, _, _ = measure.marching_cubes(occ, 0.5)
+    sz = ndi.sum(occ > 0, lab, range(1, n + 1)); occ[(lab != np.argmax(sz) + 1) & (occ > 0)] = -1
+occ = ndi.gaussian_filter(occ, (0.7, 0.7, 1.0))
+occ = np.pad(occ, 1, constant_values=-8)
+vt, fc, _, _ = measure.marching_cubes(occ, 0.0)
 vt -= 1
 px = xs[0] + vt[:, 0] * V; py = ys[0] + vt[:, 1] * V; pr = rs[0] + vt[:, 2] * V
 print('marching cubes', len(vt), 'vértices', len(fc), 'triángulos')
@@ -145,6 +177,8 @@ vol = np.einsum('ij,ij->i', P[fc[:, 0]], np.cross(P[fc[:, 1]], P[fc[:, 2]])).sum
 if vol < 0:
     fc = fc[:, ::-1]
 try:
+    if TRI >= len(fc):
+        raise ImportError
     import fast_simplification
     P2, fc2 = fast_simplification.simplify(P.astype(np.float32), fc.astype(np.int32), 1 - TRI / len(fc))
     P, fc = P2.astype(float), fc2

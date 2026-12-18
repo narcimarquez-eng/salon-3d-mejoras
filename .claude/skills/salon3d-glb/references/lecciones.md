@@ -1519,3 +1519,12 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   hoja del cuerpo); la barbilla, a la fila de la barbilla del cuerpo. La gola se deja la del cuerpo (corte en la
   fila 700 de la hoja de cabeza).
 - Resultado: cara, pelo y corona de la hoja de cabeza (60 k triángulos) en lugar de la cabeza de relieve.
+- **Rayas horizontales en la cara y los lados de la cabeza** (las vio el usuario): no eran de la
+  textura ni del render (una esfera por el mismo camino sale lisa). Eran de la talla:
+  1. el **ancla de cada fila** (el punto más cercano de la fila: oreja, pelo, corona) sube y baja unos px
+     cada 20–30 filas, y eso mueve toda la superficie de esa altura → banda horizontal de lado a lado.
+     Se alisa el ancla a lo alto con sigma 35 filas (`SIG_ANCLA`) y los bordes de la superelipse con 15;
+  2. el gris de 8 bits (~3,4 px de fondo por nivel) con grano de piel y mechones: se rehacen las mesetas
+     como rampas (`desescalonar.py`) y se talla con la forma alisada (sigma 6) más la mitad de lo fino;
+  3. se talla con un campo de distancia con signo (px, continuo) en lugar de vóxeles sí/no.
+  Para encontrarlo: pintar el X de la superficie (con decimales) a lo alto y ver qué vista lo fija.
