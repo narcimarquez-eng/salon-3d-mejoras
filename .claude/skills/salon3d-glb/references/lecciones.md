@@ -1500,3 +1500,22 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   (base del cuello), Head 0,1.600,-0.010 (lo alto del cuello, bajo la oreja), Shoulder ±0.045,1.525
   (debajo del cuello), Arm ±0.265,1.485,0 (bola del hombro, en el eje del brazo). Para decidirlo
   ayuda pintar los huesos sobre la hoja (frente y perfil) en vez de sobre el modelo.
+
+### Guerrero león: cabeza con más detalle desde una hoja solo de cabeza (`guerrero_leon/cabeza/`)
+
+- Hoja de cabeza con 6 vistas (frente, perfil izq., perfil der., espalda, arriba y abajo en perspectiva) y sus
+  mapas (profundidad, color, normales, metálico, gris). Se usan las 4 ortográficas; arriba/abajo no.
+- **Forma** (`generar_cabeza.py`): casco visual de las 4 siluetas y tallado con la profundidad. La profundidad
+  de estas hojas es **relativa**: solo el frente se ajusta lineal (4–6 px). En espalda y perfiles hay que
+  **anclar cada fila**: el gris más cercano de la fila va al extremo de la silueta de la otra vista, y de ahí
+  la pendiente del frente. Suaviza los anclajes en vertical (si no, bandas) y redondea la mitad de atrás con
+  una superelipse solo donde la cabeza es ancha (>60 px), o desaparecen las puntas de la corona.
+  La rejilla debe cubrir la punta de la corona (se cortó la primera vez). Marching cubes + `fast_simplification`.
+- **Textura**: `malla_a_glb.py` (con texturas de relleno, que `mezclar_vistas` las necesita) →
+  `mezclar_vistas.py vistas_cabeza.json` con `NORMALES=fotos/normales.webp FUERZA=2.5` → `oro_brillante.py`.
+- **Ponerla** (`poner_cabeza.py`): quita los triángulos del cuerpo sobre el cuello (y>1,588) dentro de la
+  elipse de la cabeza y añade la nueva como otra primitiva con su material; en el animado, pesos Head/Neck
+  fundidos entre 1,572 y 1,602 y `DESFASE` del animado. Escala: la que da el ajuste de siluetas (0,25 de la
+  hoja del cuerpo); la barbilla, a la fila de la barbilla del cuerpo. La gola se deja la del cuerpo (corte en la
+  fila 700 de la hoja de cabeza).
+- Resultado: cara, pelo y corona de la hoja de cabeza (60 k triángulos) en lugar de la cabeza de relieve.
