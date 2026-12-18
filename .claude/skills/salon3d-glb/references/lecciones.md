@@ -1366,3 +1366,25 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   `extra=1.2` y `MUSLERA=1.5,0.95,-0.03,0,0.05,1.6` (1,5 veces el ancho del muslo y 1,6 el fondo).
   Con un 15 % más (hombreras 1,35, musleras 1,7) ya es un armario y las musleras chocan entre las
   piernas.
+
+## Humano MakeHuman con las manos en alto (diciembre)
+
+- **Fallo**: el humano MakeHuman de la app iba siempre con las manos por delante y en alto
+  (Reposo, Andar, Atacar, Pose A…). La malla de MakeHuman viene con el antebrazo doblado
+  unos 45° hacia delante en reposo (la muñeca 20 cm por delante del codo), y los clips de la
+  app suponen el brazo recto.
+- **Arreglo en la app** (`src/human/humanRig.ts`, `createHumanAnimationClips`): si el antebrazo
+  forma más de 12° con el brazo, cada clip le añade el giro que lo alinea con el brazo. Vale
+  para todo humano nuevo hecho en la app. Los GLB antiguos (`peto/humano_makehuman.glb`, etc.)
+  siguen con los clips viejos: hay que volver a sacarlos.
+- La app ya exporta 61 clips (11 propios + 50 `armadura_`): no hace falta `pasar_animaciones`.
+- **Vestirlo** con `peto/vestir_humano.cjs humano.glb salida.glb peto.glb hombrera.glb guantelete.glb muslera.glb`:
+  - `COTA_DE=cota_studio.glb` pone la cota de malla en todo el cuerpo menos la cabeza
+    (`COTA_REP`, repeticiones de la textura, 30 por defecto).
+  - `PETO_CAJA=1.4,0.62,1.35,-0.02,0.02` (ancho, alto m, fondo, bajo respecto a la ingle,
+    adelante) ajusta el peto a la caja del pecho.
+  - Valores usados: `HOMBRERA=1.0,0.09,-0.02,0`, `GUANTE=...,0.95` (con 1.2 salen enormes) y
+    `MUSLERA` por defecto.
+- **Capturas con vite**: tras arrancarlo, abre la página una vez y espera (la primera carga
+  tarda más de 30 s). Nunca dos trabajos de captura a la vez: el `pkill` de uno tumba el vite
+  del otro.

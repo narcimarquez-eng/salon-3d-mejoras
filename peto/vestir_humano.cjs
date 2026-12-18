@@ -1,4 +1,8 @@
-// node vestir_humano.cjs humano.glb salida.glb peto.glb hombrera.glb [guantelete.glb]
+// node vestir_humano.cjs humano.glb salida.glb peto.glb hombrera.glb [guantelete.glb] [muslera.glb]
+// COTA_DE=cota.glb (el personaje de Armaduras con la cota del estudio): todo el cuerpo menos la cabeza
+// coge su material de anillas (COTA_REP, repeticiones sobre las UV de MakeHuman). PETO_CAJA="ancho,alto,
+// fondo,y_abajo,z" ajusta el peto a la caja del tronco (ancho y fondo, veces; y_abajo desde la cadera).
+// Musleras rígidas en LeftUpLeg/RightUpLeg: MUSLERA y HUECO como en cota/vestir_armaduras.cjs.
 // Viste a un humano MakeHuman de salon-3d (rig "salon" de 19 huesos, hecho con hacer_humano.cjs y
 // con las animaciones de Armaduras pasadas con pasar_animaciones.py) con el peto y las hombreras:
 // - Peto: malla con piel. Cada vértice copia los pesos del vértice del cuerpo más cercano, pero solo
@@ -14,7 +18,7 @@
 //   desde la muñeca al centro de la mano y el dorso perpendicular a la palma, hacia fuera.
 // Necesita vite en marcha.
 const { chromium } = require('playwright'); const fs = require('fs');
-const [, , humano, salida, peto = '', hombrera = '', guante = ''] = process.argv;
+const [, , humano, salida, peto = '', hombrera = '', guante = '', muslera = ''] = process.argv;
 (async () => {
   const b = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
   const p = await b.newPage();
@@ -24,8 +28,11 @@ const [, , humano, salida, peto = '', hombrera = '', guante = ''] = process.argv
   const env = {PETO: (process.env.PETO || '1.2,1.067,1.12,1.09,0.03').split(',').map(Number),
     HOM: (process.env.HOMBRERA || '0.85,0.06,0.03,0').split(',').map(Number),
     INCL: Number(process.env.INCL || '0.45'), SIN_PETO: !!process.env.SIN_PETO, SIN_HOM: !!process.env.SIN_HOMBRERAS,
-    GUANTE: (process.env.GUANTE || '-0.01275,0.111,0,0.111,1.1').split(',').map(Number), GIRO_G: (process.env.GIRO_G || '0,0,0').split(',').map(Number), SIN_GUANTES: !!process.env.SIN_GUANTES};
-  const out = await p.evaluate(async ([hB, pB, oB, gB, env]) => {
+    GUANTE: (process.env.GUANTE || '-0.01275,0.111,0,0.111,1.1').split(',').map(Number), GIRO_G: (process.env.GIRO_G || '0,0,0').split(',').map(Number), SIN_GUANTES: !!process.env.SIN_GUANTES,
+    PETO_CAJA: process.env.PETO_CAJA ? process.env.PETO_CAJA.split(',').map(Number) : null, REP: Number(process.env.COTA_REP || '30'),
+    MUS: (process.env.MUSLERA || '1.5,0.95,-0.03,0,0.05,1.6').split(',').map(Number), HUECO: (process.env.HUECO || '0.144,0.114').split(',').map(Number),
+    SIN_M: !!process.env.SIN_MUSLERAS};
+  const out = await p.evaluate(async ([hB, pB, oB, gB, env, cB, mB]) => {
     const THREE = await import('/node_modules/.vite/deps/three.js');
     const {GLTFLoader} = await import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js');
     const {GLTFExporter} = await import('/node_modules/three/examples/jsm/exporters/GLTFExporter.js');
@@ -84,8 +91,24 @@ const [, , humano, salida, peto = '', hombrera = '', guante = ''] = process.argv
       const pg = await L.parseAsync(bin(pB), ''); let pm = null; pg.scene.traverse(o => { if (o.isMesh && !pm) pm = o; });
       pg.scene.updateMatrixWorld(true);
       const geo = pm.geometry.clone(); geo.applyMatrix4(pm.matrixWorld);
-      const [sx, sy, sz, yb, dz] = env.PETO;
-      geo.scale(sx, sy, sz); geo.translate(0, yb, dz);
+      if (env.PETO_CAJA) {
+        // como en cota/vestir_armaduras.cjs: ancho y fondo, veces los del tronco (vértices del cuerpo
+        // de Spine y Chest); alto en m; borde de abajo respecto a la cadera (UpLeg); adelante en m
+        const tr = new Set(['Spine', 'Chest'].map(n => sk.bones.findIndex(bn => bn.name === n)));
+        const bp = cuerpo.geometry.attributes.position, bi = cuerpo.geometry.attributes.skinIndex, bw = cuerpo.geometry.attributes.skinWeight;
+        const tc = new THREE.Box3(); const vv = new THREE.Vector3();
+        for (let i = 0; i < bp.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (tr.has(bi.getComponent(i, k))) w += bw.getComponent(i, k);
+          if (w >= 0.6) tc.expandByPoint(vv.fromBufferAttribute(bp, i).applyMatrix4(cuerpo.matrixWorld)); }
+        geo.computeBoundingBox(); const pb = geo.boundingBox; const [kx, alto, kz, yb, dz] = env.PETO_CAJA;
+        const cad = (huesoW('LeftUpLeg').y + huesoW('RightUpLeg').y) / 2;
+        geo.translate(-(pb.min.x + pb.max.x) / 2, -pb.min.y, -(pb.min.z + pb.max.z) / 2);
+        geo.scale(kx * (tc.max.x - tc.min.x) / (pb.max.x - pb.min.x), alto / (pb.max.y - pb.min.y), kz * (tc.max.z - tc.min.z) / (pb.max.z - pb.min.z));
+        geo.translate((tc.min.x + tc.max.x) / 2, cad + yb, (tc.min.z + tc.max.z) / 2 + dz);
+        info.tronco = [tc.min.toArray(), tc.max.toArray()].map(a => a.map(v => +v.toFixed(3)));
+      } else {
+        const [sx, sy, sz, yb, dz] = env.PETO;
+        geo.scale(sx, sy, sz); geo.translate(0, yb, dz);
+      }
       const sm = conPiel(geo, pm.material, ['Hips', 'Spine', 'Chest', 'Neck', 'LeftShoulder', 'RightShoulder'], 'Peto_leon');
       geo.computeBoundingBox(); info.peto = [geo.boundingBox.min.toArray(), geo.boundingBox.max.toArray()].map(a => a.map(v => +v.toFixed(3)));
     }
@@ -161,10 +184,54 @@ const [, , humano, salida, peto = '', hombrera = '', guante = ''] = process.argv
       info.triangulos_mano_quitados = (ix.length - quedan.length) / 3;
       cuerpo.geometry.setIndex(quedan);
     }
+    // ---- musleras rígidas en UpLeg: eje de la cadera a la rodilla, ajustadas por fuera al muslo ----
+    if (mB && !env.SIN_M) {
+      const mg = await L.parseAsync(bin(mB), ''); let mm = null; mg.scene.traverse(o => { if (o.isMesh && !mm) mm = o; });
+      mg.scene.updateMatrixWorld(true); const base = mm.geometry.clone(); base.applyMatrix4(mm.matrixWorld);
+      base.computeBoundingBox(); const mb = base.boundingBox;
+      const [holgura, largo, arriba, adel, fuera, holgZ = holgura] = env.MUS;
+      const bp = cuerpo.geometry.attributes.position, bi = cuerpo.geometry.attributes.skinIndex, bw = cuerpo.geometry.attributes.skinWeight;
+      for (const [lado, sg] of [['Left', 1], ['Right', -1]]) {
+        const cad = huesoW(lado + 'UpLeg'), rod = huesoW(lado + 'Leg');
+        const eje = cad.clone().sub(rod); const lm = eje.length(); eje.normalize();
+        const ih = sk.bones.findIndex(bn => bn.name === lado + 'UpLeg'); const yc = cad.y - lm * 0.35;
+        const xs = [], zs = []; const v = new THREE.Vector3();
+        for (let i = 0; i < bp.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (bi.getComponent(i, k) === ih) w += bw.getComponent(i, k);
+          if (w < 0.5) continue; v.fromBufferAttribute(bp, i).applyMatrix4(cuerpo.matrixWorld); if (Math.abs(v.y - yc) < 0.03) { xs.push(v.x); zs.push(v.z); } }
+        const rx = (Math.max(...xs) - Math.min(...xs)) / 2, rz = (Math.max(...zs) - Math.min(...zs)) / 2;
+        const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cz = (Math.max(...zs) + Math.min(...zs)) / 2;
+        const sx = rx * holgura / env.HUECO[0], sz = rz * holgZ / env.HUECO[1], sy = lm * largo / (mb.max.y - mb.min.y);
+        const geo = sg > 0 ? base.clone() : espejoX(base);
+        geo.translate(0, -mb.max.y, 0); geo.applyMatrix4(new THREE.Matrix4().makeScale(sx, sy, sz));
+        const ad = new THREE.Vector3(0, 0, 1); ad.sub(eje.clone().multiplyScalar(ad.dot(eje))).normalize();
+        geo.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(eje, ad), eje, ad));
+        geo.translate(cx + sg * fuera, cad.y + arriba, cz + adel);
+        const m = new THREE.Mesh(geo, mm.material); m.name = lado + 'UpLeg_Muslera_leon';
+        esc.add(m); m.updateMatrixWorld(true); esc.getObjectByName(lado + 'UpLeg').attach(m);
+        info['muslo_' + lado] = {r: [rx, rz].map(x => +x.toFixed(3)), escala: [sx, sy, sz].map(x => +x.toFixed(2))};
+      }
+    }
+    // ---- cota de malla: el cuerpo entero (menos la cabeza) con el material de anillas de COTA_DE ----
+    if (cB) {
+      const cg = await L.parseAsync(bin(cB), ''); let mc = null;
+      cg.scene.traverse(o => { if (o.isMesh && /^Torso_/.test(o.name) && o.material.metalness > 0.5) mc = o.material; });
+      mc = mc.clone(); mc.name = 'Cota_de_malla';
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) if (mc[k]) {
+        const t = mc[k].clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.offset.set(0, 0); t.rotation = 0; t.repeat.set(env.REP, env.REP); t.needsUpdate = true; mc[k] = t; }
+      const cab = sk.bones.findIndex(bn => bn.name === 'Head');
+      const bi = cuerpo.geometry.attributes.skinIndex, bw = cuerpo.geometry.attributes.skinWeight;
+      const wc = i => { let w = 0; for (let k = 0; k < 4; k++) if (bi.getComponent(i, k) === cab) w += bw.getComponent(i, k); return w; };
+      const ix = cuerpo.geometry.index.array, piel = [], malla = [];
+      for (let i = 0; i < ix.length; i += 3) (Math.max(wc(ix[i]), wc(ix[i + 1]), wc(ix[i + 2])) > 0.5 ? piel : malla).push(ix[i], ix[i + 1], ix[i + 2]);
+      cuerpo.geometry.setIndex(piel.concat(malla)); cuerpo.geometry.clearGroups();
+      cuerpo.geometry.addGroup(0, piel.length, 0); cuerpo.geometry.addGroup(piel.length, malla.length, 1);
+      cuerpo.material = [cuerpo.material, mc];
+      info.cota = {triangulos_cabeza: piel.length / 3, triangulos_cota: malla.length / 3};
+    }
     const res = await new GLTFExporter().parseAsync(esc, {binary: true, animations: g.animations});
     let st = ''; const u = new Uint8Array(res); for (let i = 0; i < u.length; i += 0x8000) st += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
     return {info, glb: btoa(st)};
-  }, [leer(humano), leer(peto), leer(hombrera), leer(guante), env]);
+  }, [leer(humano), leer(peto), leer(hombrera), leer(guante), env, leer(process.env.COTA_DE || ''), leer(muslera)]);
   fs.writeFileSync(salida, Buffer.from(out.glb, 'base64'));
   console.log(JSON.stringify(out.info));
   await b.close();

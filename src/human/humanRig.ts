@@ -578,6 +578,21 @@ export function createHumanAnimationClips(
   const adductR = -bindAngleR * 0.78;
   const adductL = -bindAngleL * 0.78;
 
+  // Codo doblado en reposo (el humano de MakeHuman tiene el antebrazo 45° hacia delante): los
+  // clips dan por hecho el brazo recto, así que cada doblez se sumaba a ese y las manos acababan
+  // por delante y en alto. Se endereza el antebrazo en reposo (giro que lo lleva a la dirección
+  // del brazo) y encima va el giro del clip. Los huesos no tienen giro en reposo: vale en el mundo.
+  const enderezar = new Map<string, THREE.Quaternion>();
+  for (const lado of ['Right', 'Left']) {
+    const br = boneHead.get(lado + 'Arm'), an = boneHead.get(lado + 'ForeArm');
+    if (!br || !an) continue;
+    const a = new THREE.Vector3(br.tail[0] - br.head[0], br.tail[1] - br.head[1], br.tail[2] - br.head[2]);
+    const f = new THREE.Vector3(an.tail[0] - an.head[0], an.tail[1] - an.head[1], an.tail[2] - an.head[2]);
+    if (a.lengthSq() < 1e-8 || f.lengthSq() < 1e-8) continue;
+    a.normalize(); f.normalize();
+    if (a.angleTo(f) > THREE.MathUtils.degToRad(12)) enderezar.set(lado + 'ForeArm', new THREE.Quaternion().setFromUnitVectors(f, a));
+  }
+
   type Pose = Record<string, [number, number, number] | undefined>; // Euler XYZ in radians
   interface FramePose {
     rot: Pose;
@@ -619,6 +634,8 @@ export function createHumanAnimationClips(
         const r = frame.rot[b.name] || [0, 0, 0];
         e.set(r[0], r[1], r[2], 'XYZ');
         q.setFromEuler(e);
+        const recto = enderezar.get(b.name);
+        if (recto) q.multiply(recto);
         if (!rotValues.has(b.name)) rotValues.set(b.name, []);
         rotValues.get(b.name)!.push(q.x, q.y, q.z, q.w);
       }
