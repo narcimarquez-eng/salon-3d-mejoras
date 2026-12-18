@@ -23,6 +23,14 @@ Uso (necesita `pip install xatlas pygltflib`):
     ZONA=z_min,z_max ...  imprime, vista a vista, qué pasa en el costado derecho del cuerpo a esa
                     altura (dentro, visible, peso)
 
+NORMALES=fotos/normales.png ...  además hace un MAPA DE NORMALES con la hoja de normales (misma
+                    disposición que la de color; R derecha, G arriba, B hacia quien mira): de cada vista
+                    toma solo el detalle fino (la normal menos su versión borrosa, SIGMA_NORMALES px de la
+                    hoja, 6 por defecto) y lo suma a la normal de la malla con FUERZA (1,5 por defecto),
+                    así no se pelea con la forma del modelo. Las vistas de lado 0 (bastón) no aportan.
+MANTENER_UV=1 ...  no despliega de nuevo: usa las UV del GLB (ya mezclado) y deja su color y su
+                    rugosidad; sirve para añadir solo el mapa de normales a un GLB terminado (con tela).
+
 Sirve igual para el GLB quieto y para el animado (conserva huesos, pesos y animaciones). El color
 alternativo (por ejemplo la imagen realista a otra resolución) se escala solo al tamaño de la
 máscara. Lo que ninguna vista ve (cantos del relieve, interior de brazos y piernas) toma el color
@@ -123,6 +131,19 @@ def main():
     rug = hoja(ruta(cfg['rugosidad']), True)
     met = hoja(ruta(cfg['metalico']), True)
     fuente = np.concatenate([col, rug, met], 2)          # 5 canales
+    NORMALES = os.environ.get('NORMALES') or cfg.get('normales')
+    if NORMALES:
+        # detalle fino de la hoja de normales: normal menos su versión borrosa (solo dentro de la figura)
+        nim = np.asarray(cargar_imagen(ruta(NORMALES), (W, H)).convert('RGB')).astype(np.float32) / 127.5 - 1
+        nim /= np.maximum(np.linalg.norm(nim, axis=2, keepdims=True), 1e-6)
+        sg = float(os.environ.get('SIGMA_NORMALES', 6)); mf = mask.astype(np.float32)
+        den_ = ndi.gaussian_filter(mf, sg)
+        nb = np.stack([ndi.gaussian_filter(nim[..., k] * mf, sg) for k in range(3)], 2) / np.maximum(den_, 1e-6)[..., None]
+        nb /= np.maximum(np.linalg.norm(nb, axis=2, keepdims=True), 1e-6)
+        det = (nim - nb)[iy, ix]
+        fuente = np.concatenate([fuente, det], 2)        # 8 canales
+        print('normales:', NORMALES, 'sigma', sg)
+    NC = fuente.shape[2]
 
     def muestrear(cs, rs):
         x0 = np.clip(np.floor(cs).astype(int), 0, W - 2); y0 = np.clip(np.floor(rs).astype(int), 0, H - 2)
@@ -207,12 +228,17 @@ def main():
         print('piezas', nc, 'triángulos de brazos', int(brazo_tri.sum()))
 
     # ---------- despliegue ----------
-    atlas = xatlas.Atlas()
-    atlas.add_mesh(pos_all.astype(np.float32), caras.astype(np.uint32))
-    po = xatlas.PackOptions(); po.resolution = TAM; po.padding = 4; po.bilinear = True
-    co = xatlas.ChartOptions()
-    atlas.generate(co, po)
-    vmap, idx_n, uv_n = atlas[0]
+    if os.environ.get('MANTENER_UV'):
+        class _A: pass
+        atlas = _A(); atlas.width = atlas.height = TAM; atlas.chart_count = 0
+        vmap = np.arange(len(pos_all)); idx_n = caras.copy(); uv_n = uv_old.copy()
+    else:
+      atlas = xatlas.Atlas()
+      atlas.add_mesh(pos_all.astype(np.float32), caras.astype(np.uint32))
+      po = xatlas.PackOptions(); po.resolution = TAM; po.padding = 4; po.bilinear = True
+      co = xatlas.ChartOptions()
+      atlas.generate(co, po)
+      vmap, idx_n, uv_n = atlas[0]
     print('atlas', atlas.width, 'x', atlas.height, 'cartas', atlas.chart_count, 'vértices nuevos', len(vmap))
     assert len(idx_n) == len(caras)
 
@@ -247,8 +273,8 @@ def main():
     print('texels', len(tt))
 
     # ---------- mezcla ----------
-    acum = np.zeros((len(tt), 5), np.float64); wsum = np.zeros(len(tt))
-    mejor_w = np.full(len(tt), -1.0); mejor_s = np.zeros((len(tt), 5))
+    acum = np.zeros((len(tt), NC), np.float64); wsum = np.zeros(len(tt))
+    mejor_w = np.full(len(tt), -1.0); mejor_s = np.zeros((len(tt), NC))
     dom_w = np.zeros(len(tt)); dom_v = np.full(len(tt), -1)      # vista que más pesa (COLOR_VISTA=1)
     dbg = []; difs = {}
     for v in cfg['vistas']:
@@ -322,6 +348,16 @@ def main():
         borde = np.clip((dist_borde[ri, ci] - 2.0) / 6.0, 0.05, 1.0)
         w = v.get('peso', 1.0) * nd ** P * borde * suave * (dentro_v & propio & vis)
         s = muestrear(cs, rs)
+        if NC > 5:
+            # detalle de la normal: de los ejes de esta vista (derecha, arriba, hacia quien mira) a los del script
+            if lado == 0:
+                s[:, 5:] = 0
+            else:
+                eh = np.zeros(3); eh[0 if eje == 'y' else 1] = 1
+                der = np.sign((v['c1'] - v['c0']) / (v['h1'] - v['h0'])) * eh
+                arr = np.array([0, 0, np.sign((v['r0'] - v['r1']) / (v['w1'] - v['w0']))])
+                dd = s[:, 5:8].copy()
+                s[:, 5:8] = dd[:, :1] * der + dd[:, 1:2] * arr + dd[:, 2:3] * dvec
         if os.environ.get('DEPURAR'):
             dbg.append((v['nombre'], dentro_v, propio, vis, nd))
         acum += s * w[:, None]; wsum += w
@@ -372,7 +408,26 @@ def main():
         res[sin, :3] = [255, 0, 255]
 
     # ---------- imágenes (con relleno fuera de las cartas) ----------
-    img = np.zeros((atlas.height, atlas.width, 5), np.float32)
+    if NC > 5:
+        # normal final = normal de la malla + FUERZA * detalle, en el espacio tangente que usa three.js
+        # sin tangentes (derecha = hacia donde crece u; arriba = hacia donde DECRECE v, convenio glTF)
+        k = float(os.environ.get('FUERZA', 1.5))
+        dG = np.stack([res[:, 5], res[:, 7], -res[:, 6]], 1)          # script -> GLB
+        Nn = Ng + k * dG; Nn /= np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-9)
+        Pa = pos_all[vmap[idx_n]]; Ua = uv_n[idx_n]                     # por triángulo nuevo
+        e1 = Pa[:, 1] - Pa[:, 0]; e2 = Pa[:, 2] - Pa[:, 0]
+        d1 = Ua[:, 1] - Ua[:, 0]; d2 = Ua[:, 2] - Ua[:, 0]
+        r = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]; r = np.where(np.abs(r) < 1e-14, 1e-14, r)
+        Tt = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) / r[:, None]           # dP/du
+        Bt = (e2 * d1[:, 0:1] - e1 * d2[:, 0:1]) / r[:, None]           # dP/dv
+        T = Tt[tt]; B = -Bt[tt]
+        T -= Ng * (T * Ng).sum(1, keepdims=True); T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+        B -= Ng * (B * Ng).sum(1, keepdims=True); B /= np.maximum(np.linalg.norm(B, axis=1, keepdims=True), 1e-9)
+        ts = np.stack([(Nn * T).sum(1), (Nn * B).sum(1), (Nn * Ng).sum(1)], 1)
+        ts[:, 2] = np.maximum(ts[:, 2], 0.05); ts /= np.linalg.norm(ts, axis=1, keepdims=True)
+        res[:, 5:8] = (ts * 0.5 + 0.5) * 255
+        print('mapa de normales: fuerza', k, 'inclinación media', round(float(np.degrees(np.arccos(np.clip(ts[:, 2], -1, 1))).mean()), 1), 'grados')
+    img = np.zeros((atlas.height, atlas.width, NC), np.float32)
     lleno = np.zeros((atlas.height, atlas.width), bool)
     img[ys, xs] = res; lleno[ys, xs] = True
     _, (jy, jx) = ndi.distance_transform_edt(~lleno, return_indices=True)
@@ -388,7 +443,17 @@ def main():
             im = im.resize((TAM, TAM), Image.LANCZOS)
         b = BytesIO(); im.save(b, 'JPEG', quality=cfg.get('calidad', 85)); return b.getvalue()
     jpg_col, jpg_mr = jpg(rgb), jpg(mr)
-    Image.fromarray(rgb).save(sal.replace('.glb', '_textura.jpg'), quality=90)
+    jpg_nor = None
+    if NC > 5:
+        nor_img = np.clip(img[..., 5:8], 0, 255).astype(np.uint8)
+        # fuera de las cartas: normal plana (si no, el relleno lleva el borde al otro lado de la costura)
+        nor_img[~lleno] = [128, 128, 255]
+        im_n = Image.fromarray(nor_img)
+        if im_n.size != (TAM, TAM): im_n = im_n.resize((TAM, TAM), Image.LANCZOS)
+        b_ = BytesIO(); im_n.save(b_, 'JPEG', quality=92); jpg_nor = b_.getvalue()
+        im_n.save(sal.replace('.glb', '_normales.jpg'), quality=90)
+    if not os.environ.get('MANTENER_UV'):
+        Image.fromarray(rgb).save(sal.replace('.glb', '_textura.jpg'), quality=90)
 
     # ---------- reescribir el GLB ----------
     usados = set()
@@ -463,13 +528,19 @@ def main():
     i_col = g.textures[mat0.baseColorTexture.index].source
     i_mr = g.textures[mat0.metallicRoughnessTexture.index].source if mat0.metallicRoughnessTexture else None
     for ii, im in enumerate(g.images):
-        datos_b = jpg_col if ii == i_col else (jpg_mr if ii == i_mr else None)
+        datos_b = None if os.environ.get('MANTENER_UV') else (jpg_col if ii == i_col else (jpg_mr if ii == i_mr else None))
         if datos_b is None:
             o = g.bufferViews[im.bufferView]; ob = o.byteOffset or 0
             datos_b = blob[ob:ob + o.byteLength]
         im.bufferView = poner_bv(datos_b); im.mimeType = 'image/jpeg'
     for m in g.materials:
         m.pbrMetallicRoughness.baseColorTexture.texCoord = 0
+    if jpg_nor is not None:
+        g.images.append(pygltflib.Image(bufferView=poner_bv(jpg_nor), mimeType='image/jpeg'))
+        g.textures.append(pygltflib.Texture(source=len(g.images) - 1,
+                                            sampler=g.textures[mat0.baseColorTexture.index].sampler))
+        for m in g.materials:
+            m.normalTexture = pygltflib.NormalMaterialTexture(index=len(g.textures) - 1, texCoord=0, scale=1.0)
     g.accessors = accs; g.bufferViews = bvs
     alinear()
     g.buffers = [pygltflib.Buffer(byteLength=len(nuevo))]

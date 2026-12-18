@@ -1447,3 +1447,19 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   para que solape 4 cm con la muslera.
 - Lo que sigue viéndose de cota (cadera entre peto y musleras, brazo, corva) es cota al aire, no pisa
   ninguna pieza: para taparla haría falta el faldón de la imagen de referencia.
+
+### Mapa de normales desde la hoja de normales (elfo mago)
+
+- Si el usuario tiene la **hoja de normales** (misma disposición que la de color; R derecha, G arriba,
+  B hacia quien mira), úsala: `NORMALES=fotos/normales.png` en `mezclar_vistas.py` hace un mapa de
+  normales con las mismas vistas y pesos que el color. Comprueba antes que encaja con la hoja de color
+  (silueta, desplazamiento 0) y el convenio (R mayor en el lado derecho de la figura, G mayor arriba).
+- Solo se toma el **detalle fino** de cada vista (normal menos su versión borrosa, 6 px de la hoja) y
+  se suma a la normal de la malla con `FUERZA`: la forma gruesa ya la da el relieve, y la normal
+  completa de la hoja no coincide con la malla. Fuerza 1,5 se nota poco; 3 marca bien adornos, pliegues,
+  pelo y cara sin estropear nada.
+- Espacio tangente: el de three.js sin tangentes (derecha = hacia donde crece u, arriba = hacia donde
+  DECRECE v de glTF).
+- Para un GLB ya terminado (con tela, huesos movidos...) `MANTENER_UV=1`: usa sus UV, deja su color y
+  solo añade el mapa. En el animado hace falta `DESFASE` (diferencia de cajas con el quieto; elfo:
+  `0.0001,-0.003,0.0595`). Unos 25 s por GLB; +1 MB.
