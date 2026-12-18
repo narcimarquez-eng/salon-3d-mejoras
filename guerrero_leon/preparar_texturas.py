@@ -1,0 +1,94 @@
+"""Atlas de color y de rugosidad/metálico del guerrero león (hoja de 4096 x 1024, fondo transparente).
+Copia de elfo_mago/preparar_texturas.py con las vistas de esta hoja.
+
+Se ejecuta desde guerrero_leon/fotos:
+    python3 ../preparar_texturas.py ../../public/textures/guerrero_leon_atlas.jpg
+
+Las hojas no llevan nada que quitar: *_limpia.png son copias (las usan esta textura y la mezcla).
+
+- Color: el ALBEDO (sin luces ni brillos pintados; la app pone los suyos).
+- elfo_mago_atlas_mr.jpg: verde = rugosidad (de hacer_rugosidad), azul = metálico (como glTF).
+- El contorno de cada figura (línea de tinta y antialias, 2 px) se cambia por el color de
+  dentro y el color se estira por fuera del contorno, para que el fondo negro no manche
+  los bordes de la malla.
+- Cada vista es la hoja recortada en columnas (filas 10-1015): fila del atlas = fila - 10.
+"""
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+# nombre, columna inicial, columna final (en la hoja de 4096 px)
+VISTAS = [
+    ('frente', 15, 500),
+    ('perfil_izq', 660, 905),      # mira a la izquierda: lado izquierdo del personaje
+    ('perfil_der', 1145, 1390),    # mira a la derecha: lado derecho
+    ('espalda', 1545, 2040),
+    ('t_izq', 3220, 3465),         # mira a la izquierda, brazo izquierdo levantado hacia delante
+    ('t_der', 3705, 3950),         # mira a la derecha, brazo derecho levantado hacia delante
+]
+F0, F1 = 10, 1015
+
+
+def limpiar():
+    for f in ('hoja', 'profundidad', 'gris', 'metalico'):
+        Image.open(f + '.png').convert('RGBA').save(f + '_limpia.png')
+
+
+def hacer_rugosidad():
+    """rugosidad_limpia.png: la hoja no trae rugosidad (gris.png es el mismo dibujo en blanco y
+    negro: con él el oro salía mate, 0,69, y la tela azul más brillante que el oro, 0,58). Se saca
+    del mapa metálico y del color: metal pulido 0,22-0,40 (más rugoso en las líneas oscuras),
+    gemas y cristales 0,12, piel 0,55, cuero 0,65, tela blanca y pelo 0,75, tela de color 0,85."""
+    c = np.asarray(Image.open('hoja_limpia.png').convert('RGBA')).astype(float)
+    r, g, b, al = c[..., 0], c[..., 1], c[..., 2], c[..., 3]
+    met = np.asarray(Image.open('metalico_limpia.png').convert('L')).astype(float) / 255
+    lum = 0.3 * r + 0.59 * g + 0.11 * b
+    sat = c[..., :3].max(2) - c[..., :3].min(2)
+    base = np.full(r.shape, 0.85)
+    base[sat < 30] = 0.75                                                   # tela blanca, pelo
+    base[(r > 190) & (r - b > 30) & (r - b < 100) & (g > 150) & (b > 110)] = 0.55   # piel
+    base[(r > g) & (g > b) & (lum < 110) & (sat > 25)] = 0.65                # cuero
+    metal = 0.22 + 0.18 * np.clip(1 - lum / 220, 0, 1)
+    rug = met * metal + (1 - met) * base
+    gema = (b > r + 60) & (b > 170) & (g > 110)
+    rug[gema] = 0.12
+    out = np.dstack([np.repeat((rug * 255).astype(np.uint8)[..., None], 3, 2), al.astype(np.uint8)])
+    Image.fromarray(out).save('rugosidad_limpia.png')
+    m = al > 128
+    print('rugosidad media %.2f; con metal (>0,5) %.2f; gemas %d px' % (rug[m].mean(), rug[m & (met > 0.5)].mean(), int((gema & m).sum())))
+
+
+def main():
+    salida = sys.argv[1]
+    limpiar()
+    mask = np.asarray(Image.open('hoja_limpia.png'))[..., 3] > 128
+    mask = ndi.binary_fill_holes(ndi.binary_opening(mask))
+    dentro = ndi.binary_erosion(mask, iterations=2)
+    _, (iy, ix) = ndi.distance_transform_edt(~dentro, return_indices=True)
+
+    def preparar(nombre):
+        a = np.asarray(Image.open(nombre).convert('RGB'))
+        return a[iy, ix]
+
+    alb = preparar('hoja_limpia.png')   # esta hoja no trae albedo: color de la imagen
+    hacer_rugosidad()
+    rug = preparar('rugosidad_limpia.png')[..., 0]
+    met = preparar('metalico_limpia.png')[..., 0]
+    mr = np.stack([np.full_like(rug, 255), rug, met], -1)
+
+    def atlas(img):
+        trozos = [img[F0:F1, a:b] for _, a, b in VISTAS]
+        return np.concatenate(trozos, 1)
+
+    Image.fromarray(atlas(alb)).save(salida, quality=90)
+    Image.fromarray(atlas(mr)).save(salida.replace('.jpg', '_mr.jpg'), quality=90)
+    u = 0
+    for n, a, b in VISTAS:
+        print(f'{n}: u {u}-{u + b - a}  (hoja {a}-{b})')
+        u += b - a
+    print('atlas', u, 'x', F1 - F0)
+
+
+main()

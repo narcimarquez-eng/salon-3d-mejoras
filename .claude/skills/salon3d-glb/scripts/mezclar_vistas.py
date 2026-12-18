@@ -28,6 +28,8 @@ NORMALES=fotos/normales.png ...  además hace un MAPA DE NORMALES con la hoja de
                     toma solo el detalle fino (la normal menos su versión borrosa, SIGMA_NORMALES px de la
                     hoja, 6 por defecto) y lo suma a la normal de la malla con FUERZA (1,5 por defecto),
                     así no se pelea con la forma del modelo. Las vistas de lado 0 (bastón) no aportan.
+NORMALES_SIN=x0,x1,y0,y1,z0,z1 ...  (o "normales_sin" en el json; varias cajas con ';') quita el detalle
+                    de normales dentro de esas cajas (m del script). Úsalo en la cara (guerrero león).
 MANTENER_UV=1 ...  no despliega de nuevo: usa las UV del GLB (ya mezclado) y deja su color y su
                     rugosidad; sirve para añadir solo el mapa de normales a un GLB terminado (con tela).
 
@@ -413,7 +415,17 @@ def main():
         # sin tangentes (derecha = hacia donde crece u; arriba = hacia donde DECRECE v, convenio glTF)
         k = float(os.environ.get('FUERZA', 1.5))
         dG = np.stack([res[:, 5], res[:, 7], -res[:, 6]], 1)          # script -> GLB
-        Nn = Ng + k * dG; Nn /= np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-9)
+        kk = np.full(len(dG), k)
+        # NORMALES_SIN=x0,x1,y0,y1,z0,z1 (m del script, varias cajas separadas por ';'): sin detalle
+        # dentro de la caja (fundido de 1,5 cm). Para la cara: en una cara pequeña de la hoja el
+        # "detalle" incluye la curva de la mejilla, que la malla ya tiene, y sale con manchas oscuras.
+        for caja in filter(None, os.environ.get('NORMALES_SIN', cfg.get('normales_sin', '')).split(';')):
+            x0, x1, y0, y1, z0, z1 = map(float, caja.split(','))
+            dent = np.ones(len(P3))
+            for c, a0, a1 in ((0, x0, x1), (1, y0, y1), (2, z0, z1)):
+                dent = np.minimum(dent, np.clip(np.minimum(P3[:, c] - a0, a1 - P3[:, c]) / 0.015, 0, 1))
+            kk *= 1 - dent
+        Nn = Ng + kk[:, None] * dG; Nn /= np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-9)
         Pa = pos_all[vmap[idx_n]]; Ua = uv_n[idx_n]                     # por triángulo nuevo
         e1 = Pa[:, 1] - Pa[:, 0]; e2 = Pa[:, 2] - Pa[:, 0]
         d1 = Ua[:, 1] - Ua[:, 0]; d2 = Ua[:, 2] - Ua[:, 0]

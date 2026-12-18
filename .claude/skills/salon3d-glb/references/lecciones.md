@@ -1466,3 +1466,21 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
 - Prueba exagerada pedida por el usuario: `FUERZA=6 SIGMA_NORMALES=12` (inclinación media 41°): pliegues
   grandes y adornos muy marcados; la cara se oscurece algo en mejillas y sienes. Sigma mayor = coge
   también el relieve mediano (pliegues), no solo el fino.
+
+### Guerrero león (hoja de 8 vistas de 4096 px, con normales)
+
+- Hoja de 8 paneles: frente, perfil izq (mira a la izquierda), perfil der, espalda, arriba, abajo y los
+  dos perfiles con el brazo en alto (`t_izq`, `t_der`). Se usaron las 6 de lado; arriba/abajo no.
+- Mismo método que el elfo (`generar_relieve.py` → cabecera + datos + final), sin bastón y con las dos
+  `mano_abierta` (ejes con `ejes_mano(muñeca, punta, lado)`, datos `MANO_D`/`MANO_I` del relieve).
+- **Hombreras grandes que son parte del tronco** (GL_Cuerpo): el "Animar" las dejaba en el tronco y
+  en pose T se abría un ala de cota entre tronco y brazo. `guerrero_leon/hombreras_pesos.py` pasa al
+  brazo lo que está a más de 0,17 m del eje y por encima de 1,20 m (fundido de 9 cm hacia fuera y
+  6 cm hacia arriba; abajo 100 % brazo, arriba 35 % brazo y el resto al hombro). Va al final,
+  sobre el animado ya compactado (`python3 hombreras_pesos.py animado.glb salida.glb`).
+- `DESFASE` del animado: `0.0009,-0.0009,-0.0595` (la app lo centra en z).
+- **Normales en la cara**: con esta hoja (detalle fuerte; fuerza 6 = 54° de media) la cara salía con
+  manchas oscuras en las mejillas incluso a fuerza 2,5, y sin el mapa salía bien: en una cara pequeña
+  de la hoja el "detalle" incluye la curva de la mejilla, que la malla ya tiene. Se quita con la caja
+  `"normales_sin": "x0,x1,y0,y1,z0,z1"` (m del script) en la franja de la cara. Fuerza final 3,5,
+  sigma 10. La espalda metálica sale algo plateada con normales (refleja más cielo); es el metal.
