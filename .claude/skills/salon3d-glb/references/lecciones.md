@@ -1391,3 +1391,22 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
 - **Capturas con vite**: tras arrancarlo, abre la página una vez y espera (la primera carga
   tarda más de 30 s). Nunca dos trabajos de captura a la vez: el `pkill` de uno tumba el vite
   del otro.
+
+## La armadura tiene que rodear su parte del cuerpo: que no asome la malla (diciembre)
+
+- **Fallo** (el usuario lo vio en el móvil): el muslo, la nalga y el costado atravesaban las
+  musleras y el peto, y la cota de malla salía por encima de la pieza, con trozos de oro flotando.
+  Las piezas se ajustan midiendo el cuerpo en un punto (el muslo al 35 %), pero el cuerpo es más
+  gordo en otras alturas, sobre todo arriba del muslo, y las musleras subidas llegan a la nalga.
+- **Regla**: cualquier pieza debe dejar su parte del cuerpo dentro. Revísalo siempre de cerca y
+  desde abajo y detrás (`ver_puente.cjs` con `DIST=0.55` y elevación -35, y `vistas_animacion.cjs`
+  con `ZOOM=3`), no solo de cuerpo entero.
+- **Arreglo**: `python3 cota/encerrar_cuerpo.py vestido.glb salida.glb` después de vestir y compactar:
+  1. Ensancha la pieza, como mucho 1,25 veces, donde el muslo o el brazo son más gordos que ella.
+     Con 1,5 y mirando también la ingle, las musleras se juntaban como una falda.
+  2. Mete dentro el cuerpo que aún asome, hasta 1,5 cm bajo la cara de fuera, con un 70 % como
+     mínimo de su distancia al eje. Solo mueve los puntos que van al 60 % con los huesos de la
+     pieza. Al peto no le cuentes la cadera, o se hunde la nalga.
+  3. Pone en sombra (COLOR_0) la cara de dentro y los bordes pegados al cuerpo, que al meter el
+     cuerpo se ven y tienen la textura clara y estirada.
+- Queda: alguna franja clara bajo el borde del peto, que es la textura de su canto.
