@@ -2,7 +2,8 @@
 // COTA_DE=cota.glb (el personaje de Armaduras con la cota del estudio): todo el cuerpo menos la cabeza
 // coge su material de anillas (COTA_REP, repeticiones sobre las UV de MakeHuman). PETO_CAJA="ancho,alto,
 // fondo,y_abajo,z" ajusta el peto a la caja del tronco (ancho y fondo, veces; y_abajo desde la cadera).
-// Musleras rígidas en LeftUpLeg/RightUpLeg: MUSLERA y HUECO como en cota/vestir_armaduras.cjs.
+// Musleras rígidas en LeftUpLeg/RightUpLeg: MUSLERA y HUECO como en cota/vestir_armaduras.cjs, pero por defecto
+// 8 cm por encima de la cadera y 0,86 del muslo (en MakeHuman la cadera queda baja: con -0,03 se veían caídas).
 // Viste a un humano MakeHuman de salon-3d (rig "salon" de 19 huesos, hecho con hacer_humano.cjs y
 // con las animaciones de Armaduras pasadas con pasar_animaciones.py) con el peto y las hombreras:
 // - Peto: malla con piel. Cada vértice copia los pesos del vértice del cuerpo más cercano, pero solo
@@ -30,7 +31,7 @@ const [, , humano, salida, peto = '', hombrera = '', guante = '', muslera = ''] 
     INCL: Number(process.env.INCL || '0.45'), SIN_PETO: !!process.env.SIN_PETO, SIN_HOM: !!process.env.SIN_HOMBRERAS,
     GUANTE: (process.env.GUANTE || '-0.01275,0.111,0,0.111,1.1').split(',').map(Number), GIRO_G: (process.env.GIRO_G || '0,0,0').split(',').map(Number), SIN_GUANTES: !!process.env.SIN_GUANTES,
     PETO_CAJA: process.env.PETO_CAJA ? process.env.PETO_CAJA.split(',').map(Number) : null, REP: Number(process.env.COTA_REP || '30'),
-    MUS: (process.env.MUSLERA || '1.5,0.95,-0.03,0,0.05,1.6').split(',').map(Number), HUECO: (process.env.HUECO || '0.144,0.114').split(',').map(Number),
+    MUS: (process.env.MUSLERA || '1.5,0.86,0.08,0,0.05,1.6').split(',').map(Number), HUECO: (process.env.HUECO || '0.144,0.114').split(',').map(Number),
     SIN_M: !!process.env.SIN_MUSLERAS};
   const out = await p.evaluate(async ([hB, pB, oB, gB, env, cB, mB]) => {
     const THREE = await import('/node_modules/.vite/deps/three.js');

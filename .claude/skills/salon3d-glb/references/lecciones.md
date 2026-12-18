@@ -1384,7 +1384,10 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   - `PETO_CAJA=1.4,0.62,1.35,-0.02,0.02` (ancho, alto m, fondo, bajo respecto a la ingle,
     adelante) ajusta el peto a la caja del pecho.
   - Valores usados: `HOMBRERA=1.0,0.09,-0.02,0`, `GUANTE=...,0.95` (con 1.2 salen enormes) y
-    `MUSLERA` por defecto.
+    `MUSLERA=1.5,0.86,0.08,0,0.05,1.6` (ya es el de `vestir_humano.cjs`). En MakeHuman la
+    articulación de la cadera queda baja: con `arriba=-0,03` las musleras se veían caídas y quedaba
+    un hueco de 10 cm entre el peto y ellas (el usuario lo vio). Súbelas hasta que las alas toquen
+    el peto; la rodilla queda libre para una rodillera.
 - **Capturas con vite**: tras arrancarlo, abre la página una vez y espera (la primera carga
   tarda más de 30 s). Nunca dos trabajos de captura a la vez: el `pkill` de uno tumba el vite
   del otro.
