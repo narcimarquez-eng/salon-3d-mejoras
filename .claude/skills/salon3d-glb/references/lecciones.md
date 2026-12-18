@@ -1429,3 +1429,21 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   salía alargado y con 2,1 la espinillera; por debajo de 1,4 se ve bien.
 - Primero probé el león suelto como rodillera (placa delante de la rótula): quedaba pequeño y no se
   parecía a la imagen.
+
+### Que la cota no pise ninguna pieza (cota/encerrar_cuerpo.py, 2.ª vuelta)
+
+- **Para ver dónde asoma el cuerpo, píntalo de rosa** (material emisivo magenta en "Body") y saca vistas
+  de cerca y en movimiento. Con la textura de anillas no se distingue bien de las piezas grises.
+- Elegir los puntos del cuerpo **por los huesos de la pieza** dejaba fuera lo que más asoma: la nalga
+  y la ingle van con la cadera (Hips), no con el muslo. Ahora se toma **cualquier punto** de esa zona
+  salvo los de otras partes (la otra pierna, el tronco, la cabeza) y solo si está a menos de 8 cm
+  por fuera de la pieza (`ASOMA`).
+- Lo que cuelga **sobre el borde de arriba** (la nalga sobre la muslera) se mete en un cono que sale
+  de ese borde, en cada columna y hasta 10 cm por encima, para que no tape la pieza.
+- Al repartir el encogido a los vecinos, un punto suelto sin vecinos se iba encogiendo hasta 1/16 y
+  las cuentas engañaban: la media solo cuenta si hay vecinos. Encogido limitado a 0,35.
+- Se quitan los triángulos del cuerpo que quedan del todo bajo una pieza (dejando 1 franja bajo el borde).
+- Hueco en la rodilla entre muslera y espinillera: sube la espinillera (`ESPINILLA=2.0,0.5,0.07,0,0.02,1.9`)
+  para que solape 4 cm con la muslera.
+- Lo que sigue viéndose de cota (cadera entre peto y musleras, brazo, corva) es cota al aire, no pisa
+  ninguna pieza: para taparla haría falta el faldón de la imagen de referencia.

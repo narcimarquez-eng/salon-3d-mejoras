@@ -6,7 +6,9 @@ Uso: python3 encerrar_cuerpo.py entrada.glb salida.glb [margen_m=0.015]
    del cuerpo (como mucho ENSANCHE_MAX veces, 1,25 por defecto; solo mira los puntos con
    PESO_ENS, 0,6, de los huesos de la pieza, para que no crezca hacia la ingle o la cadera), con el cambio suavizado.
 2. Lo poco que aún asome se mete bajo la pieza acercándolo al eje (abajo).
-3. La cara de dentro de las piezas y sus bordes pegados al cuerpo quedan en sombra (COLOR_0): al meter
+3. Los triángulos del cuerpo que quedan bajo una pieza (o la atraviesan) se quitan, dejando BORDE (2)
+   franjas bajo el borde para que al moverse no se vea el hueco. SIN_QUITAR=1 no lo hace.
+4. La cara de dentro de las piezas y sus bordes pegados al cuerpo quedan en sombra (COLOR_0): al meter
    el cuerpo se verían, con la textura clara y estirada. SIN_SOMBRA=1 no lo hace.
 
 Para humanos MakeHuman vestidos con peto/vestir_humano.cjs (cuerpo "Body" con piel y rig "salon").
@@ -21,7 +23,7 @@ Por cada pieza (peto, hombreras, guanteletes, musleras y espinilleras):
 Así el cuerpo queda siempre bajo la pieza, también donde era más gordo que ella.
 VER=1 imprime cuántos puntos se mueven en cada pieza."""
 import sys, os, struct, numpy as np, pygltflib
-from scipy.ndimage import minimum_filter, binary_closing
+from scipy.ndimage import minimum_filter, binary_closing, binary_erosion
 
 ent, sal = sys.argv[1:3]
 MARGEN = float(sys.argv[3]) if len(sys.argv) > 3 else 0.015
@@ -143,17 +145,26 @@ def ensanchar(nombre, h0, h1, huesos):
 escala = np.ones(len(P))  # factor de encogido hacia el eje de cada pieza (el menor gana)
 destino = P.copy()
 piezas = []
-for lado in ['Left', 'Right']:
-    piezas += [(lado + 'UpLeg_Muslera_leon', lado + 'UpLeg', lado + 'Leg', [lado + 'UpLeg']),
-               (lado + 'Arm_Hombrera_leon', lado + 'Arm', lado + 'ForeArm', [lado + 'Arm', lado + 'Shoulder']),
-               (lado + 'Hand_Guantelete_leon', lado + 'ForeArm', lado + 'Hand', [lado + 'ForeArm', lado + 'Hand']),
-               (lado + 'Leg_Espinillera_leon', lado + 'Leg', lado + 'Foot', [lado + 'Leg'])]
-piezas.append(('Peto_leon', None, None, ['Hips', 'Spine', 'Chest', 'RightShoulder', 'LeftShoulder']))
+for lado, otro in [('Left', 'Right'), ('Right', 'Left')]:
+    pierna_otra = [otro + h for h in ('UpLeg', 'Leg', 'Foot')]
+    tronco = ['Spine', 'Chest', 'Neck', 'Head']
+    # (pieza, hueso de arriba, hueso de abajo, huesos de la pieza, huesos que NO se tocan, franjas por encima)
+    piezas += [(lado + 'UpLeg_Muslera_leon', lado + 'UpLeg', lado + 'Leg', [lado + 'UpLeg'], pierna_otra + tronco, 10),
+               (lado + 'Arm_Hombrera_leon', lado + 'Arm', lado + 'ForeArm', [lado + 'Arm', lado + 'Shoulder'],
+                tronco + ['Hips', otro + 'Shoulder', otro + 'Arm'], 0),
+               (lado + 'Hand_Guantelete_leon', lado + 'ForeArm', lado + 'Hand', [lado + 'ForeArm', lado + 'Hand'],
+                tronco + ['Hips', lado + 'Arm', lado + 'Shoulder'], 0),
+               (lado + 'Leg_Espinillera_leon', lado + 'Leg', lado + 'Foot', [lado + 'Leg'], pierna_otra + ['Hips'], 2)]
+piezas.append(('Peto_leon', None, None, ['Hips', 'Spine', 'Chest', 'RightShoulder', 'LeftShoulder'],
+               ['Neck', 'Head'] + [l + h for l in ('Left', 'Right') for h in ('Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot')], 0))
 movidos = np.zeros(len(P), bool)
+cubierto = np.zeros(len(P), bool)   # puntos del cuerpo tapados por alguna pieza (sus triángulos se quitan)
+BORDE = int(os.environ.get('BORDE', 1))   # franjas de cuerpo que se dejan bajo el borde de cada pieza
+ASOMA = float(os.environ.get('ASOMA', 0.08))  # hasta cuánto por fuera de la pieza se mete el cuerpo
 if not os.environ.get('SIN_ENSANCHAR'):
-    for nombre, h0, h1, huesos in piezas:
+    for nombre, h0, h1, huesos, _, _ in piezas:
         if nombre in nodo: ensanchar(nombre, h0, h1, huesos)
-for nombre, h0, h1, huesos in piezas:
+for nombre, h0, h1, huesos, fuera, arriba in piezas:
     if nombre not in nodo: continue
     S, o, u, e1 = ejes(nombre, h0, h1)
     hs, ts_, rs = cilindro(S, o, u, e1)
@@ -167,27 +178,51 @@ for nombre, h0, h1, huesos in piezas:
     rr = np.where(hay, rmax, np.inf)
     rr = minimum_filter(rr, size=3, mode=['nearest', 'wrap'])
     rr = np.where(cerr, rr, np.inf)
-    # puntos del cuerpo que van con estos huesos
-    sel = peso([h for h in huesos if h != 'Hips']) >= PESO_ENC  # la cadera no: se hundiría la nalga bajo el peto
+    # por encima del borde de arriba de cada franja (también donde la pieza empieza más abajo, como la
+    # muslera por detrás), lo que cuelga sobre él (nalga, ingle) no puede salir más que el borde: se deja
+    # crecer poco a poco hacia arriba, en cono, para que no quede un escalón
+    if arriba:
+        rr = np.vstack([np.full((arriba, nt), np.inf), rr]); cerr = np.vstack([np.zeros((arriba, nt), bool), cerr])
+        hmin -= arriba * DH; nh += arriba
+        for t in range(nt):
+            fin = np.flatnonzero(np.isfinite(rr[:, t]))
+            if not len(fin): continue
+            k = fin[0]
+            for j in range(1, arriba + 1):
+                if k - j >= 0 and not np.isfinite(rr[k - j, t]): rr[k - j, t] = rr[k, t] + MARGEN + 0.6 * j * DH
+    # puntos del cuerpo de esta zona: cualquiera salvo los que van con otras partes (la otra pierna, el tronco...)
+    sel = peso(fuera) < 0.5
     hb, tb, rb = cilindro(P, o, u, e1)
     ib = np.floor((hb - hmin) / DH).astype(int); itb = (tb / DT).astype(int) % nt
     dentro = sel & (ib >= 0) & (ib < nh)
     lim = np.full(len(P), np.inf); lim[dentro] = rr[ib[dentro], itb[dentro]] - MARGEN
-    f = np.where(rb > lim, np.maximum(lim, SUELO * rb) / np.maximum(rb, 1e-6), 1.0)
+    lim[rb > lim + ASOMA + MARGEN] = np.inf   # lo que queda muy lejos es otra parte del cuerpo
+    f = np.where(rb > lim, np.clip(lim / np.maximum(rb, 1e-6), 0.35, 1.0), 1.0)
     # repartir el encogido a los vecinos (solo hace encoger más, nunca menos)
     fs = np.ones(ns); np.minimum.at(fs, sold, f)
     for _ in range(4):
         suma = np.zeros(ns); cnt = np.zeros(ns)
         np.add.at(suma, aristas[:, 0], fs[aristas[:, 1]]); np.add.at(cnt, aristas[:, 0], 1)
         np.add.at(suma, aristas[:, 1], fs[aristas[:, 0]]); np.add.at(cnt, aristas[:, 1], 1)
-        media = suma / np.maximum(cnt, 1)
+        media = np.where(cnt > 0, suma / np.maximum(cnt, 1), fs)
         fs = np.minimum(fs, 0.5 * fs + 0.5 * media)
-    fv = np.where(sel | (fs[sold] < 0.999), fs[sold], 1.0)
-    fv = np.where(peso(huesos) >= 0.25, fv, 1.0)  # el reparto no pasa a otras partes del cuerpo
+    fv = np.where(sel, fs[sold], 1.0)
     mover = fv < escala
     d = P - o; hh = d @ u; radial = d - np.outer(hh, u)
     nuevo = o + np.outer(hh, u) + radial * fv[:, None]
     destino[mover] = nuevo[mover]; escala[mover] = fv[mover]; movidos |= mover
+    # lo que queda bajo la pieza no se dibuja: así la cota no puede pisar la armadura. Se dejan BORDE
+    # franjas de cuerpo bajo el borde, para que al moverse no se vea el hueco
+    if BORDE >= 0 and not os.environ.get('SIN_QUITAR'):
+        cp = np.concatenate([cerr[:, -BORDE - 1:], cerr, cerr[:, :BORDE + 1]], 1) if BORDE else cerr
+        cov = binary_erosion(np.pad(cp, ((1, 1), (0, 0)), constant_values=False), np.ones((2 * BORDE + 1, 2 * BORDE + 1)))[1:-1] if BORDE else cp
+        if BORDE: cov = cov[:, BORDE + 1:-BORDE - 1]
+        rd = cilindro(destino, o, u, e1)[2]
+        okq = sel & (ib >= 0) & (ib < nh)
+        tap = np.zeros(len(P), bool)
+        tap[okq] = cov[ib[okq], itb[okq]] & (rd[okq] <= rr[ib[okq], itb[okq]])
+        cubierto |= tap
+        if os.environ.get('VER'): print(f'{nombre}: {int(tap.sum())} puntos tapados')
     if os.environ.get('VER'):
         print(f'{nombre}: {int((f < 1).sum())} puntos asomaban, {int(mover.sum())} movidos, '
               f'encogido máximo {100 * (1 - fv.min()):.0f} %')
@@ -224,8 +259,19 @@ def oscurecer(nombre, h0, h1, huesos):
 
 
 if not os.environ.get('SIN_SOMBRA'):
-    for nombre, h0, h1, huesos in piezas:
+    for nombre, h0, h1, huesos, _, _ in piezas:
         if nombre in nodo: oscurecer(nombre, h0, h1, huesos)
+
+# quitar los triángulos del cuerpo con los tres puntos tapados (en cada parte del cuerpo: piel y cota)
+quitados = 0
+for p in cm.primitives:
+    A = g.accessors[p.indices]; bv = g.bufferViews[A.bufferView]; o0 = (bv.byteOffset or 0) + (A.byteOffset or 0)
+    fmt = {5125: 'I', 5123: 'H'}[A.componentType]; sz = struct.calcsize(fmt)
+    T = np.frombuffer(bytes(blob[o0:o0 + A.count * sz]), dtype='<u4' if fmt == 'I' else '<u2').reshape(-1, 3)
+    queda = ~cubierto[T].all(1); quitados += int((~queda).sum())
+    nuevoT = T[queda].astype('<u4' if fmt == 'I' else '<u2').tobytes()
+    blob[o0:o0 + len(nuevoT)] = nuevoT; A.count = int(queda.sum()) * 3
+print(f'{quitados} triángulos del cuerpo quitados bajo las piezas')
 
 # guardar las posiciones nuevas (de vuelta al espacio de la malla) y la caja del accesor
 Pl = (np.linalg.inv(Mc) @ np.c_[destino, np.ones(len(P))].T).T[:, :3].astype(np.float32)
