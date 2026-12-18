@@ -1359,3 +1359,10 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   (1,25 veces el muslo, 85 % de cadera a rodilla, 5 cm bajo la cadera, 2,5 cm hacia fuera). Va rígida
   en `Thigh_L/R`, con el eje de la cadera a `Knee_L/R`. Es la izquierda (el ala a la derecha del
   frente); la derecha va en espejo.
+- **"Las piezas quedan pequeñas"**: la armadura tiene que verse más grande que el cuerpo, no ceñida.
+  Ajustarla a la medida justa del torso, del hombro o del muslo deja un caballero escuálido. Tamaños
+  buenos en el hombre de 2 m del estudio (son los de por defecto de `vestir_armaduras.cjs`):
+  `PETO=1.18,0.64,1.3,-0.30,0.02` (de 1,12 a 1,76 m), `HOMBRERA=1.15,0.11,-0.02,0`, guantelete
+  `extra=1.2` y `MUSLERA=1.5,0.95,-0.03,0,0.05,1.6` (1,5 veces el ancho del muslo y 1,6 el fondo).
+  Con un 15 % más (hombreras 1,35, musleras 1,7) ya es un armario y las musleras chocan entre las
+  piernas.
