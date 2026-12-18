@@ -1463,3 +1463,6 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
 - Para un GLB ya terminado (con tela, huesos movidos...) `MANTENER_UV=1`: usa sus UV, deja su color y
   solo añade el mapa. En el animado hace falta `DESFASE` (diferencia de cajas con el quieto; elfo:
   `0.0001,-0.003,0.0595`). Unos 25 s por GLB; +1 MB.
+- Prueba exagerada pedida por el usuario: `FUERZA=6 SIGMA_NORMALES=12` (inclinación media 41°): pliegues
+  grandes y adornos muy marcados; la cara se oscurece algo en mejillas y sienes. Sigma mayor = coge
+  también el relieve mediano (pliegues), no solo el fino.
