@@ -1410,3 +1410,22 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
   3. Pone en sombra (COLOR_0) la cara de dentro y los bordes pegados al cuerpo, que al meter el
      cuerpo se ven y tienen la textura clara y estirada.
 - Queda: alguna franja clara bajo el borde del peto, que es la textura de su canto.
+
+## Musleras como la imagen de referencia: largas, con el león sobre la rodilla (diciembre)
+
+- El usuario pidió el león en la rodilla y mandó una imagen de referencia. En ella la muslera es larga,
+  del muslo a debajo de la rodilla: arriba la banda de runas, el león justo encima de la rodilla, la gema
+  sobre la rodilla y, debajo, las runas y las placas en punta tapando la rodilla y el principio de la
+  espinilla. Es estrecha y va pegada a la pierna.
+- Una sola pieza rígida no puede tapar la rodilla: se clavaría al doblarla. Se parte la hoja en dos con
+  `python3 rodilla/hojas_rodilla.py` (corte en la fila 605, bajo la gema). Cada trozo se construye con
+  `muslera/construir_muslera.py` y `texturizar_muslera.py`, que ahora aceptan otra hoja (`FOTOS`,
+  `SALIDA`, `MALLA`), sin la tapa oscura (`SIN_HUECO`), sin vistas (`PESO_ARRIBA=0`…), la franja del león
+  de perfil (`LEON_Z`), el nombre (`NOMBRE`) y quitar trozos sueltos (`MIN_CARAS=400`):
+  - `rodilla/muslera_larga_leon.glb`, en UpLeg: `MUSLERA=1.5,0.83,-0.04,0,0.03,1.5` (de 0,98 a 0,58 m).
+  - `rodilla/espinillera_leon.glb`, en Leg (8.º argumento de `vestir_humano.cjs`):
+    `ESPINILLA=2.0,0.5,0.03,0,0.02,1.9` (de la rodilla a media espinilla).
+- Vigila el estirado: el alto que da `largo` frente al ancho que da `holgura`. Con 1,8 veces el león
+  salía alargado y con 2,1 la espinillera; por debajo de 1,4 se ve bien.
+- Primero probé el león suelto como rodillera (placa delante de la rótula): quedaba pequeño y no se
+  parecía a la imagen.

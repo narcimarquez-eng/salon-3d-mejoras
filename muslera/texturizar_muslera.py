@@ -19,11 +19,14 @@ from scipy.spatial import cKDTree
 import trimesh, xatlas, pygltflib
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-F = lambda n: os.path.join(AQUI, 'fotos', n)
+F = lambda n: os.path.join(os.environ.get('FOTOS', os.path.join(AQUI, 'fotos')), n)   # FOTOS: otra hoja
 E = float(os.environ.get('E', 0.0006))    # metros por píxel (el traje la ajusta luego al muslo)
 TAM = 2048
 P = 6                         # mezcla más tajante: menos dibujos dobles entre vistas
 PESO = {'arriba': 0.5, 'abajo': 0.6}
+for _v in ['arriba', 'abajo', 'espalda']:   # PESO_ARRIBA=0 etc.: sin esa vista
+    if os.environ.get('PESO_' + _v.upper()): PESO[_v] = float(os.environ['PESO_' + _v.upper()])
+LEON_Z = [float(x) for x in os.environ.get('LEON_Z', '460,690').split(',')] if os.environ.get('LEON_Z') != 'no' else None
 sal = sys.argv[1]
 
 # ---------------- hoja ----------------
@@ -86,7 +89,7 @@ VISTAS = [
 d = np.load(os.environ.get('MALLA', os.path.join(AQUI, 'malla_muslera.npz')))
 m = trimesh.Trimesh(d['v'].astype(np.float64), d['f'], process=True)
 partes = m.split(only_watertight=False)
-m = trimesh.util.concatenate([q for q in partes if len(q.faces) > 80])
+m = trimesh.util.concatenate([q for q in partes if len(q.faces) > int(os.environ.get('MIN_CARAS', 80))])   # MIN_CARAS: quita trozos sueltos
 print('triángulos', len(m.faces), 'piezas', len(partes))
 ms = trimesh.graph.smooth_shade(m, angle=np.radians(60))
 V3 = ms.vertices; Fc = ms.faces; Nv = ms.vertex_normals
@@ -145,9 +148,9 @@ for k, (nombre, dv, proy, ejes) in enumerate(VISTAS):
     vis = -(P3 @ dv) <= zb[ri, ci] + 6
     borde = np.clip((dist_borde[ri, ci] - 1.0) / 5.0, 0.05, 1.0)
     w = PESO.get(nombre, 1.0) * nd ** P * borde * (dentro_v & vis)
-    if nombre.startswith('lado'):
+    if nombre.startswith('lado') and LEON_Z:
         # el perfil del león no se pinta en los costados (saldrían dos leones)
-        w = w * ~((np.abs(P3[:, 0] + 20) < 110) & (P3[:, 1] < -20) & (P3[:, 2] > 460) & (P3[:, 2] < 690))
+        w = w * ~((np.abs(P3[:, 0] + 20) < 110) & (P3[:, 1] < -20) & (P3[:, 2] > LEON_Z[0]) & (P3[:, 2] < LEON_Z[1]))
     s = muestrear(cs, rs)
     nw = s[:, 6:7] * ejes[0] + s[:, 7:8] * ejes[1] + s[:, 8:9] * ejes[2]      # normal de la foto, en el mundo
     acum += s[:, :6] * w[:, None]; nacum += nw * w[:, None]; wsum += w
@@ -166,6 +169,7 @@ fila = np.clip(np.round(RB - P3[:, 2]).astype(int), 0, H - 1)
 ryv = d['ry'][fila]; rxv = ryv * RX / RY
 qq = np.sqrt(((P3[:, 0] - CX) / rxv) ** 2 + ((P3[:, 1] - d['ymid'][fila] - CY) / ryv) ** 2)
 en_hueco = (qq < 1.0) & (np.abs(N3[:, 2]) > 0.5)        # tapas de arriba y abajo
+if os.environ.get('SIN_HUECO'): en_hueco[:] = False   # placa (rodillera): no tiene tapas
 res[en_hueco] = [34, 36, 42, 0.6 * 255, 0.3 * 255, 0]
 nmun[en_hueco] = N3[en_hueco]
 print('texels del hueco', int(en_hueco.sum()))
@@ -244,8 +248,8 @@ imgs = [imagen(rgb, 90), imagen(mr, 90), imagen(nrm, 95), imagen(em, 85)]
 g = pygltflib.GLTF2(
     asset=pygltflib.Asset(generator='salon-3d muslera', version='2.0'),
     scene=0, scenes=[pygltflib.Scene(nodes=[0])],
-    nodes=[pygltflib.Node(mesh=0, name='Muslera_leon')],
-    meshes=[pygltflib.Mesh(primitives=[prim], name='Muslera_leon')],
+    nodes=[pygltflib.Node(mesh=0, name=os.environ.get('NOMBRE', 'Muslera_leon'))],
+    meshes=[pygltflib.Mesh(primitives=[prim], name=os.environ.get('NOMBRE', 'Muslera_leon'))],
     samplers=[pygltflib.Sampler(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071)],
     images=imgs, textures=[pygltflib.Texture(sampler=0, source=i) for i in range(4)],
     materials=[pygltflib.Material(name='Oro_y_acero', pbrMetallicRoughness=pygltflib.PbrMetallicRoughness(

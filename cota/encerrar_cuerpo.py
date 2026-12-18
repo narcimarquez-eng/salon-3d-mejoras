@@ -10,7 +10,7 @@ Uso: python3 encerrar_cuerpo.py entrada.glb salida.glb [margen_m=0.015]
    el cuerpo se verían, con la textura clara y estirada. SIN_SOMBRA=1 no lo hace.
 
 Para humanos MakeHuman vestidos con peto/vestir_humano.cjs (cuerpo "Body" con piel y rig "salon").
-Por cada pieza (peto, hombreras, guanteletes y musleras):
+Por cada pieza (peto, hombreras, guanteletes, musleras y espinilleras):
 - toma un eje: el hueso del que cuelga (brazo, antebrazo, muslo) o la vertical del peto;
 - mide, alrededor del eje, en franjas de 1 cm de alto y 4 grados, hasta dónde llega por fuera la pieza;
   los huecos pequeños (hasta 2 franjas) se cierran como si hubiera pieza;
@@ -146,7 +146,8 @@ piezas = []
 for lado in ['Left', 'Right']:
     piezas += [(lado + 'UpLeg_Muslera_leon', lado + 'UpLeg', lado + 'Leg', [lado + 'UpLeg']),
                (lado + 'Arm_Hombrera_leon', lado + 'Arm', lado + 'ForeArm', [lado + 'Arm', lado + 'Shoulder']),
-               (lado + 'Hand_Guantelete_leon', lado + 'ForeArm', lado + 'Hand', [lado + 'ForeArm', lado + 'Hand'])]
+               (lado + 'Hand_Guantelete_leon', lado + 'ForeArm', lado + 'Hand', [lado + 'ForeArm', lado + 'Hand']),
+               (lado + 'Leg_Espinillera_leon', lado + 'Leg', lado + 'Foot', [lado + 'Leg'])]
 piezas.append(('Peto_leon', None, None, ['Hips', 'Spine', 'Chest', 'RightShoulder', 'LeftShoulder']))
 movidos = np.zeros(len(P), bool)
 if not os.environ.get('SIN_ENSANCHAR'):

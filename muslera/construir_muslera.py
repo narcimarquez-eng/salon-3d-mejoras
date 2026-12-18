@@ -20,7 +20,7 @@ from skimage import measure
 import fast_simplification
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-F = lambda n: os.path.join(AQUI, 'fotos', n)
+F = lambda n: os.path.join(os.environ.get('FOTOS', os.path.join(AQUI, 'fotos')), n)   # FOTOS: otra hoja
 VX = 2.5
 alfa = ndi.binary_opening(np.asarray(Image.open(F('color.png')))[..., 3] > 128, iterations=2)
 prof = ndi.gaussian_filter(ndi.median_filter(np.asarray(Image.open(F('profundidad.png')).convert('L')).astype(np.float32), 5), 2.5)
@@ -84,6 +84,8 @@ hb = np.where(inb, hb, hf * 0.6)
 cap = float(os.environ.get('CAP', 1.3)) * d_in + 3   # CAP mayor: tronco más lleno en los costados
 hf = np.clip(np.minimum(hf, cap), 3, None); hb = np.clip(np.minimum(hb, cap), 3, None)
 hf = ndi.gaussian_filter(hf, 1.0); hb = ndi.gaussian_filter(hb, 1.0)
+if os.environ.get('PLACA'):   # PLACA=px: solo la cara de delante, con ese grueso (rodillera)
+    hb = -hf + float(os.environ['PLACA'])
 ym = Ymid[ri]
 Yf = ym - hf; Yb = ym + hb
 gyy = gy[None, :, None]

@@ -15,3 +15,6 @@ hombrera/malla_relieve.npz
 peto/malla_peto.npz
 guantelete/malla_guantelete.npz
 muslera/malla_muslera.npz
+rodilla/*/malla.npz
+rodilla/*_textura.jpg
+rodilla/*/fotos/
