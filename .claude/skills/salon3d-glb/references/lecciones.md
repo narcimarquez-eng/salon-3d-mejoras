@@ -1528,3 +1528,8 @@ transparente (color, profundidad, gris como rugosidad y metálico) y bastón dib
      como rampas (`desescalonar.py`) y se talla con la forma alisada (sigma 6) más la mitad de lo fino;
   3. se talla con un campo de distancia con signo (px, continuo) en lugar de vóxeles sí/no.
   Para encontrarlo: pintar el X de la superficie (con decimales) a lo alto y ver qué vista lo fija.
+- **Oreja pintada en el pico de la hombrera** (la vio el usuario): el pico alto de la hombrera
+  (|x| 0,25–0,37, y 1,62–1,71) en el dibujo de perfil no está donde está en 3D: en ese sitio el perfil
+  muestra la oreja, y el perfil se la pintaba. No es la vista que uno supone: con `COLOR_VISTA=1` y la
+  cámara pegada al pico se ve cuál es. Arreglo: `"fuera": [[0.24, 0.38, 80, 168]]` en los dos perfiles;
+  el pico lo pintan frente y espalda (dorado). Hay que rehacer las 4 mezclas, el oro y la cabeza.
